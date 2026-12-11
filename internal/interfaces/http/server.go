@@ -71,8 +71,19 @@ func New(deps Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.routes(), nil
+	return &Handler{srv: s, inner: s.routes()}, nil
 }
+
+// Handler 对外暴露的 HTTP 处理器：路由转发，并支持启动前覆盖静态资源目录。
+type Handler struct {
+	srv   *Server
+	inner http.Handler
+}
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.inner.ServeHTTP(w, r) }
+
+// SetStaticDir 更新前端静态资源目录；serve 命令行参数覆盖配置值时由 CLI 调用。
+func (h *Handler) SetStaticDir(dir string) { h.srv.SetStaticDir(dir) }
 
 // newServer 构造处理器实例（New 与单元测试共用）。
 func newServer(deps Deps) (*Server, error) {

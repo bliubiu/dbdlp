@@ -134,11 +134,11 @@ dbdlp项目主要在不侵入业务库的前提下，构建一套只读的数据
 
 > 版本号类型说明：**CalVer（日历版本）**/**SemVer（语义化版本）**
 >
-> - CalVer 版本号格式：`YYYY.MM.DD.MICRO`（完整年份，如 `2026.09.11.3`）
+> - CalVer 版本号格式：`YYYY.MMDD.MICRO`（完整年份，如 `2026.0911.3`）
 > - SemVer 格式：`主版本号Major.次版本号Minor.补丁号Patch[-可选标签 alpha|beta|rc]`
 
 - 使用CalVer（日历版本）版本号
-- **统一版本规范格式**：`YYYY.MM.DD.MICRO`（年.月.日.迭代号）
+- **统一版本规范格式**：`YYYY.MMDD.MICRO`（年.月日.迭代号）
 - 项目根目建立 CHANGELOG.md 文档，单个CHANGELOG.md 文档随时间线推移逐渐变得臃肿，定期归档到docs\changelogs目录
 - 根据迭代内容，严格按照 SemVer/CalVer 规则确定新版本号
 - 在稳定分支打 Tag，Tag 名称与版本号一致
@@ -148,7 +148,7 @@ dbdlp项目主要在不侵入业务库的前提下，构建一套只读的数据
 ##### 格式模板
 
 ```
-## [ 2026.09.11.3 ] - 0.1.0
+## [ 2026.0911.3 ] - 0.1.0
 ### ⚠️ Breaking Changes  破坏性变更
 - 【用户模块】废弃旧版登录接口 /api/v1/login，请迁移至 /api/v2/login
 
@@ -252,6 +252,34 @@ dbdlp项目主要在不侵入业务库的前提下，构建一套只读的数据
 #### 约束
 
 - 禁止打印明文敏感数据
+
+
+
+### 测试
+
+#### 测试策略
+
+- 使用TDD设计思想， Red-Green-Refactor 循环
+- 单元测试、API 测试、集成测试、系统测试、E2E端到端测试
+
+
+
+#### 实验测试环境
+
+> 使用root@192.168.10.180 上面数据库容器（需要时使用已有镜像启动），已配置本地到VM 10.180 SSH免密连接。
+>
+> ```sh
+> # ssh root@192.168.10.180
+> docker exec -it -u oracle e2e-oracle sqlplus / as sysdba
+> 
+> docker exec -it -u dmdba e2e-dm8 disql sysdba/'"Kube#1335997"'
+> 
+> docker exec -it -u postgres e2e-pg psql
+> 
+> docker exec -it dbm-mysql mysql -uroot -p'Root12345!'
+> ```
+
+
 
 
 

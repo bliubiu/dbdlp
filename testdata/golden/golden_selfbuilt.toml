@@ -1,0 +1,314 @@
+# dbdlp 自研测试集列级金标准（ground truth）
+#
+# 来源（不由实现回填，符合 docs/07 §1.7 反作弊第 4 条）：
+#   1. testdata/README.md「期望识别结果对照表」——类型、风险、负样本行；
+#   2. docs/05 §4.2/§4.3——置信度与风险分级映射表；
+#   3. docs/07 §3.5 EV-02/EV-03/EV-04——召回、误报、待复核分流口径。
+#
+# 字段语义：
+#   expect            sensitive | ignore | negative | known_gap
+#   expect_types      期望敏感类型集合（任一同现即类型正确）
+#   expect_risk       期望风险等级；allow_lower_risk = true 时允许低于该档（格式类
+#                     按 docs/05 §4.3 补充基线可在 medium / medium_low 间取值）
+#   expect_review     期望复核状态：pending_review | none
+#   expect_sample_hit 期望命中样本行数（采样 20 行窗口、同行多类型只计 1 行）
+#   expect_ratio      期望命中率（精确到 0.01）
+#
+# 已知差距单列在 [[known_gaps]]，不计入召回/精确率分母，避免把引擎未实现的能力
+# 伪装成金标准错误，也避免反向把实现输出抄成期望。
+
+version = "2026.12.11.1"
+dataset = "selfbuilt"
+dialect = "sqlite"
+sample_rows = 20
+description = "自研 8 表（22/22/22/22/22/6/20/1000 行）列级金标准"
+
+# ============================================================================
+# 已知差距（docs/05 §2.3 BD-01/BD-02/BD-03 未落地）
+# ============================================================================
+[[known_gaps]]
+table = "T_DBDLP_TEST_TEXT_LOB"
+column = "JSON_PAYLOAD"
+types = ["ID_CARD", "MOBILE_PHONE", "BANK_CARD", "EMAIL"]
+reason = "未实现 JSON 叶子提取，整串不命中；对应 docs/05 §2.3 BD-01"
+
+[[known_gaps]]
+table = "T_DBDLP_TEST_TEXT_LOB"
+column = "LONG_TEXT"
+types = ["MOBILE_PHONE", "ID_CARD"]
+reason = "超长文本按 max_text_len=2000 截断，埋点位于截断点之后；对应 BD-02"
+
+[[known_gaps]]
+table = "T_DBDLP_TEST_TEXT_LOB"
+column = "PLAIN_TEXT"
+types = ["MOBILE_PHONE", "ID_CARD", "BANK_CARD", "ADDRESS"]
+reason = "中文上下文号码需切分候选，当前整串正则不命中；对应 BD-03"
+
+# 已知误报：金标准承认的当前误报，单列不计入精确率分母。语义规则修复后应移出
+# 本清单，脚本会提示「已不再误报」。
+[[known_false_positives]]
+table = "T_DBDLP_TEST_PERSON"
+column = "REMARK"
+reason = "语义人名把「常驻深圳」等 4 字短备注判为人名（首字命中姓氏表），待加业务短词黑名单"
+
+[[known_false_positives]]
+table = "T_DBDLP_TEST_VEHICLE"
+column = "TRIP_NOTE"
+reason = "语义人名把「周末郊游」判为人名（首字「周」在姓氏表），同上"
+
+# ============================================================================
+# 1. 客户表（负样本行 5/10/15/20）
+# ============================================================================
+[tables.T_DBDLP_TEST_CUSTOMER]
+rows = 22
+negative_rows = [5, 10, 15, 20]
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.CUST_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.CUST_NAME]
+expect_types = ["NAME"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.ID_CARD_NO]
+expect_types = ["ID_CARD"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.MOBILE_NO]
+expect_types = ["MOBILE_PHONE"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.EMAIL]
+expect_types = ["EMAIL"]
+expect_risk = "medium"
+allow_lower_risk = true
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.BANK_CARD_NO]
+expect_types = ["BANK_CARD"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.REG_ADDRESS]
+expect_types = ["ADDRESS"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_CUSTOMER.columns.MEMO]
+expect = "ignore"
+
+# ============================================================================
+# 2. 人员表（负样本行 5/10/15/20）
+# ============================================================================
+[tables.T_DBDLP_TEST_PERSON]
+rows = 22
+negative_rows = [5, 10, 15, 20]
+
+[tables.T_DBDLP_TEST_PERSON.columns.PERSON_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_PERSON.columns.REAL_NAME]
+expect_types = ["NAME"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_PERSON.columns.FIXED_PHONE]
+expect_types = ["FIXED_PHONE"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_PERSON.columns.POST_CODE]
+expect_types = ["POSTCODE"]
+expect_risk = "medium"
+allow_lower_risk = true
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_PERSON.columns.HOME_ADDRESS]
+expect_types = ["ADDRESS"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_PERSON.columns.REMARK]
+expect = "known_fp"
+
+# ============================================================================
+# 3. 企业表（负样本行 5/10/15/20）
+# ============================================================================
+[tables.T_DBDLP_TEST_ENTERPRISE]
+rows = 22
+negative_rows = [5, 10, 15, 20]
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.ENT_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.COMPANY_NAME]
+expect_types = ["COMPANY"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.SOCIAL_CREDIT_CODE]
+expect_types = ["SOCIAL_CREDIT_CODE"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.DOMAIN_NAME]
+expect_types = ["DOMAIN"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.CONTACT_EMAIL]
+expect_types = ["EMAIL"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_ENTERPRISE.columns.BUSINESS_SCOPE]
+expect = "ignore"
+
+# ============================================================================
+# 4. 网络资产表（负样本行 5/10/15/20；行 8 为 127.0.0.1 脱敏保留场景）
+# ============================================================================
+[tables.T_DBDLP_TEST_NETWORK]
+rows = 22
+negative_rows = [5, 10, 15, 20]
+
+[tables.T_DBDLP_TEST_NETWORK.columns.NET_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_NETWORK.columns.IPV4_ADDR]
+expect_types = ["IPV4"]
+expect_risk = "medium"
+allow_lower_risk = true
+mask_keep_values = ["127.0.0.1"]
+
+[tables.T_DBDLP_TEST_NETWORK.columns.IPV6_ADDR]
+expect_types = ["IPV6"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_NETWORK.columns.MAC_ADDR]
+expect_types = ["MAC"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_NETWORK.columns.HOST_DOMAIN]
+expect_types = ["DOMAIN"]
+expect_risk = "medium"
+allow_lower_risk = true
+
+[tables.T_DBDLP_TEST_NETWORK.columns.SERVER_DESC]
+expect = "ignore"
+
+# ============================================================================
+# 5. 出行表（负样本行 5/10/15/20）
+# ============================================================================
+[tables.T_DBDLP_TEST_VEHICLE]
+rows = 22
+negative_rows = [5, 10, 15, 20]
+
+[tables.T_DBDLP_TEST_VEHICLE.columns.TRAVEL_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_VEHICLE.columns.PLATE_NO]
+expect_types = ["PLATE"]
+expect_risk = "medium"
+allow_lower_risk = true
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_VEHICLE.columns.PASSPORT_NO]
+expect_types = ["PASSPORT"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 16
+
+[tables.T_DBDLP_TEST_VEHICLE.columns.OWNER_NAME]
+expect_types = ["NAME"]
+expect_risk = "pending_review"
+
+[tables.T_DBDLP_TEST_VEHICLE.columns.TRIP_NOTE]
+expect = "known_fp"
+
+# ============================================================================
+# 6. 文本边界表（6 行；三列均为已知差距，见文件头 known_gaps）
+# ============================================================================
+[tables.T_DBDLP_TEST_TEXT_LOB]
+rows = 6
+
+[tables.T_DBDLP_TEST_TEXT_LOB.columns.TEXT_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_TEXT_LOB.columns.JSON_PAYLOAD]
+expect = "known_gap"
+expect_types = ["ID_CARD", "MOBILE_PHONE", "BANK_CARD", "EMAIL"]
+
+[tables.T_DBDLP_TEST_TEXT_LOB.columns.LONG_TEXT]
+expect = "known_gap"
+expect_types = ["MOBILE_PHONE", "ID_CARD"]
+
+[tables.T_DBDLP_TEST_TEXT_LOB.columns.PLAIN_TEXT]
+expect = "known_gap"
+expect_types = ["MOBILE_PHONE", "ID_CARD", "BANK_CARD", "ADDRESS"]
+
+# ============================================================================
+# 7. 通用负样本池（20 行；验收：判高风险数必须为 0，EV-03）
+# ============================================================================
+[tables.T_DBDLP_TEST_NEGATIVE]
+rows = 20
+assert_no_high = true
+
+[tables.T_DBDLP_TEST_NEGATIVE.columns.NG_ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_NEGATIVE.columns.SAMPLE_TYPE]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_NEGATIVE.columns.SAMPLE_VALUE]
+expect = "negative"
+risk_upper_bound = "medium"
+
+# ============================================================================
+# 8. 分页大表（1000 行，采样窗口 20 行全命中）
+# ============================================================================
+[tables.T_DBDLP_TEST_BIGTABLE]
+rows = 1000
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.ID]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.MOBILE_NO]
+expect_types = ["MOBILE_PHONE"]
+expect_risk = "high"
+expect_review = "none"
+min_sample_hit = 20
+min_ratio = 1.00
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.EMAIL]
+expect_types = ["EMAIL"]
+expect_risk = "medium"
+allow_lower_risk = true
+min_sample_hit = 20
+min_ratio = 1.00
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.IPV4_ADDR]
+expect_types = ["IPV4"]
+expect_risk = "medium"
+allow_lower_risk = true
+min_sample_hit = 20
+min_ratio = 1.00
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.ORDER_NO]
+expect = "ignore"
+
+[tables.T_DBDLP_TEST_BIGTABLE.columns.CUST_LEVEL]
+expect = "ignore"
+
+# ============================================================================
+# 门槛（对齐 docs/07 §3.5 EV-02/EV-03/EV-04）
+# ============================================================================
+[thresholds]
+column_recall = 0.95
+column_precision = 0.95
+risk_accuracy = 0.90
+review_accuracy = 1.00

@@ -8,11 +8,12 @@ import (
 	"strings"
 
 	"dbdlp/internal/domain/port"
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// postgresDriver 实现 PostgreSQL 适配器（lib/pq，驱动名 postgres）。
-// 仅用于只读资产扫描；只读性由 roConn 守卫保障（lib/pq 无 readOnly DSN 参数）。
+// postgresDriver 实现 PostgreSQL 适配器（pgx v5，stdlib 模式，驱动名 pgx）。
+// 仅用于只读资产扫描；只读性由 roConn 守卫保障（pgx stdlib 沿用 database/sql 只读契约，
+// 底层走 pgx 原生 wire 协议与连接管理，且不暴露任何写/DDL 入口）。
 type postgresDriver struct{}
 
 func (d *postgresDriver) Dialect() port.Dialect { return port.DialectPostgres }
@@ -20,7 +21,7 @@ func (d *postgresDriver) Dialect() port.Dialect { return port.DialectPostgres }
 func (d *postgresDriver) Connect(ctx context.Context, src port.DataSourceConfig) (port.ReadOnlyConn, error) {
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=10",
 		src.Host, src.Port, src.Username, src.Password, src.ServiceName)
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开 PostgreSQL 连接失败：%w", err)
 	}

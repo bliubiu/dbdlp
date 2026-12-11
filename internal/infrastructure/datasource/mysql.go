@@ -98,9 +98,16 @@ func (d *mysqlDriver) TableStats(ctx context.Context, conn port.ReadOnlyConn, sc
 		}
 		rows.Close()
 	}
+	// 主键查询必须同时按 TABLE_SCHEMA 与 TABLE_NAME 关联：MySQL 各表主键约束名
+	// 统一为 PRIMARY，仅按约束名 join 会串到其他表，取回错误的主键列名（2026-12-11
+	// 实测：22 行表被误取成 ID，分页 SQL 报 Unknown column 'ID' in 'order clause'）。
 	q2 := `SELECT kcu.COLUMN_NAME FROM information_schema.TABLE_CONSTRAINTS tc
-JOIN information_schema.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA
-WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ? AND tc.TABLE_NAME = ? LIMIT 1`
+JOIN information_schema.KEY_COLUMN_USAGE kcu
+  ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+ AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA
+ AND tc.TABLE_NAME = kcu.TABLE_NAME
+WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY' AND tc.TABLE_SCHEMA = ? AND tc.TABLE_NAME = ?
+ORDER BY kcu.ORDINAL_POSITION LIMIT 1`
 	if rows, err := conn.Query(ctx, q2, schema, table); err == nil {
 		if _, vals, e := scanToStrings(rows, 0); e == nil && len(vals) > 0 && len(vals[0]) > 0 {
 			ts.PrimaryKey = vals[0][0]

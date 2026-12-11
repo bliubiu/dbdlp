@@ -1,7 +1,54 @@
 # CHANGELOG
 
-> 版本规范：CalVer `YYYY.MM.DD.MICRO`（年.月.日.迭代号）
+> 版本规范：CalVer `YYYY.MMDD.MICRO`（年.月日.迭代号）
 > 说明：2026.11.14 起进入**代码实施**阶段，此前条目为文档体系迭代记录。
+
+## [ 2026.12.11.1 ] - 0.6.1
+
+### 🐛 Bug Fixes 问题修复
+
+- 【识别聚合】`sample_hit` 口径由「命中条数」修正为「命中样本行数」（docs/05 §4.1）：采样层为每条命中填 `port.Hit.RowNo`（1 起，仅内存使用、不落库），`aggregator` 按行号去重计数，同一行命中多条规则只计 1 行，并对 `sample_hit > sample_total` 做钳制。修复前 18 位数字串同命中身份证/银行卡/信用代码时命中率被算成 200% 封顶 100%，进而虚高置信度与风险等级；E2E 单列场景（每行命中一条规则）结果不变，`TestEngineEndToEnd` 仍为 10/10、命中率 1.0。
+- 【识别聚合】规则 `threshold` 现在真正参与判定（docs/05 §4.1/§4.2）：此前 `ComputeConfidence` 写死 `hit_ratio >= 0.5`，`rules.yaml` 配置的 0.6~0.9 阈值只进快照不生效。改为 `port.Hit.Threshold` 由识别层从规则带入、聚合层取多命中的最高阈值比较，未声明阈值回退 0.5 保持旧行为；`ClassifyRisk` 同步把「命中率低」量化为 `hit_ratio < threshold`——未过校验但命中率达阈值起评 `medium`，语义类仍固定 `pending_review`（ADR-004）。
+- 【MySQL 适配】修复主键查询跨表串用缺陷：`TableStats` 关联 `information_schema.TABLE_CONSTRAINTS` 与 `KEY_COLUMN_USAGE` 时只按约束名 join，而 MySQL 各表主键约束名统一为 `PRIMARY`，22 行表会取回别表的 `ID` 作为主键，采样 SQL 报 `Unknown column 'ID' in 'order clause'`，导致 7 张表扫描失败、列级召回仅 12.5%。已补 `TABLE_NAME` 关联与 `ORDINAL_POSITION` 排序；修复后 MySQL 与其余四方言一致（8 表/44 列/27 命中/召回 24/24）。
+- 【验证】新增 `TestAggregateHitRowDedup`、`TestAggregateThreshold`、`TestClassifyRiskHitRatio` 三组用例；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；值级基线（docs/12 §1.2 十三类 + 语义三类）复跑数值完全一致，聚合口径变化的影响面已单列于 docs/12 §3B。
+
+### 🧪 Tests 测试资产
+
+- 新增 `testdata/golden/golden_selfbuilt.toml`：自研 8 表 44 列列级金标准（类型/风险/复核/抽样下限），含 `known_gaps`、`known_false_positives`、`negative` 三类单列清单与可配门槛；期望来源标注为 `testdata/README.md` 对照表与 `docs/05` 分级口径，不由实现回填。
+- 新增 `testdata/tools/dataset_to_sql.py`：Oracle 测试集 SQL → SQLite 直写库 / MySQL / PostgreSQL / 达梦 装载脚本的离线降级器（跳过 PL/SQL 匿名块、`EMPTY_CLOB()` 转空串、`CONNECT BY` 复刻 1000 行、装载后行数自检），数据真源保持单份；同步生成 `testdata/mysql/`、`testdata/postgresql/` 两份带水印的装载脚本。
+- 新增 `testdata/tools/e2e_verify.py`：金标准 × 台账（或 JSON 报告）→ 列级召回/精确率/F1、风险与复核准确率、负样本高风险数、抽样偏差、台账与报告明文泄露、稳定性一致率；支持 `--baseline/--snapshot-out` 做重复扫描与跨方言比对，失败非零退出。
+- 校验收紧两处：JSON 报告模式缺少复核状态时自动跳过 `review` 维度并显式提示（避免把「字段不存在」记成漂移）；`argparse` 关闭参数缩写，防止 `--report` 被静默解析成 `--report-dir` 而误走默认台账。
+- 新增 `testdata/golden/stability_baseline.json` 稳定性基线；`.gitignore` 增加 `build/`（端到端产物）。
+- 实测五方言（SQLite 本机 + MySQL 8 / PostgreSQL 16 / Oracle 11.2 / 达梦 DM8 容器）：均为 8 表/44 列/27 命中、列级召回 24/24、精确率 24/24、风险 24/24、复核 7/7、负样本高风险 0、抽样偏差 0、明文泄露 0，与 SQLite 基线一致率 100%；同库两次独立扫描一致率 100%。
+
+### 📚 Docs 文档更新
+
+- 新增 `docs/14-数据集金标准与端到端校验指南.md`（数据集分层、金标准字段语义、四步校验流程、指标定义与门槛、五方言实测基线、已知差距、CI 分层与范围收敛要求）；`docs/10` 增补 §3B 列级自动化校验与 §3C 五方言一致性记录；`docs/05` §4.1/§4.2/§4.3 补「落地注记（2026-12-11）」；`docs/12` 新增 §3B 聚合口径修复复测记录。
+- 恢复 `docs/decisions/ADR-004.md`（语义识别决策）：该文件此前在工作区被删而 HEAD 仍在，`docs/13` 审查报告 D-4 标注为 P1 决策留痕风险；已 `git checkout` 复原并在审查报告对应条目注明闭环。
+
+## [ 2026.11.15.5 ] - 0.6.0
+
+### 🐛 Bug Fixes 问题修复
+
+- 【CLI】修复 `serve --static-dir` 参数不生效：该参数此前仅在启动日志中打印、未下发到处理器，实际托管目录始终取 `[web].static_dir` 配置值（相对配置目录解析），且日志打印出与实际不符的目录误导使用者。修复后（`internal/interfaces/cli/serve.go`）命令行显式指定时经 `http.Handler` 接口断言调用 `Handler.SetStaticDir` 真正覆盖；`internal/interfaces/http/server.go` 新增 `Handler` 包装类型（路由转发＋静态目录覆盖入口），`static.go` 新增 `Server.SetStaticDir`（相对路径内部转绝对，与装配期行为一致）。验证：`--static-dir` 指向前端产物时首页/SPA 路由/`_next` 资源 200、API 不受影响；指向不存在目录时静态 404、API 正常（优雅降级）；新增 `TestSetStaticDirOverride` 覆盖覆盖前 404→覆盖后 200 与相对路径转绝对路径断言。
+
+### 📚 Docs 文档更新
+
+- 【文档整理】按「简洁明了、去冗余、去反复引用」收敛 `docs/01`～`docs/12`：统一 `docs/01`～`docs/09` 共 9 篇规格／手册类文档头为一行元信息（10～12 为报告／记录类，保留执行日期、样本、复跑命令等原有信息）；删除 `docs/01` §12.2.1「四方未决项登记差异清单」整节与各篇「本轮不自行关闭／差异待总监裁定」类过程留痕；把对已删除的 `OPEN-DECISIONS.md`、`ADR-001～003`、`design-tokens.css/json` 的悬空引用改指 `CHANGELOG.md` 与 `docs/04` 第 5 章；各文档中的 `go 1.26.0` 统一订正为 `go.mod:3` 现值 `go 1.26.11`。合计 7,245 → 7,165 行、620,431 → 604,379 字节（-2.6%）；`docs/13-项目质量审查报告.md` 作为审查证据保持原样。核验通过：代码块围栏全部配平、无连续空行、无双反引号语法破损、无悬空引用与版本残留、表格结构完整、标题数仅 `docs/01` 减少 1（对应删除的 §12.2.1）。清理前原文备份于系统临时目录 `dbdlp_docs_backup`。
+
+## [ 2026.11.15.4 ] - 0.6.0
+
+### ✨ New Features 新增功能
+
+- 【CLI】新增 `version` 子命令：输出 CalVer/SemVer 版本信息（`dbdlp 版本 2026.11.15.4 (0.6.0)`）。装配前短路（`cmd/dbdlp/main.go` `isVersionOnly`），干净目录执行零副作用（不生成密钥与存储文件），满足「无需启动任何服务即可输出版本信息」；兼容 `--config <dir> version` 与 `--config=<dir> version` 两种标志顺序；构建时可由 `-ldflags "-X dbdlp/internal/interfaces/cli.Version=... -X dbdlp/internal/interfaces/cli.Commit=..."` 注入。
+
+## [ 2026.11.15.3 ] - 0.6.0
+
+### 🔧 Chores 依赖/构建
+
+- 【PostgreSQL 驱动迁移至 pgx v5】`internal/infrastructure/datasource/postgres.go` 由 `lib/pq` 切换为 `github.com/jackc/pgx/v5`（**stdlib 模式**，驱动名 `pgx`）：`sql.Open("postgres", dsn)` → `sql.Open("pgx", dsn)`，blank import 由 `_ "github.com/lib/pq"` 改为 `_ "github.com/jackc/pgx/v5/stdlib"`。沿用既有 `database/sql` 抽象层——`roConn`/`port.ReadOnlyConn`/`port.Rows`/`scanToStrings` 与 `roConn` 只读守卫保持不变，pgx 在底层以原生 wire 协议与连接管理运行；`$N` 占位符与 `LIMIT $N` 分页逻辑不变。`go.mod`/`go.sum`：`lib/pq` 移除，`pgx v5.13.0` 及其间接依赖（`pgpassfile`/`pgservicefile`/`puddle/v2`）新增，`go mod tidy` 已清理。真机复扫 10.180 PG 容器（`e2e-pg` :5432，`dbdlp_test`）通过：`状态=done`、命中 5 字段、失败表 0、UTF-8 报告合法；`go build`/`go vet`/`go test ./...` 全绿。
+
+---
 
 ## [ 2026.11.15.2 ] - 0.6.0
 

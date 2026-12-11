@@ -27,5 +27,8 @@ reports/
 .DS_Store
 Thumbs.db
 
+# 端到端校验产物（SQLite 目标库、报告、临时配置与快照）
+build/
+
 # TS 增量构建缓存
 web/tsconfig.tsbuildinfo

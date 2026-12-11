@@ -75,6 +75,7 @@ func NewRootCmd(d *Deps) *cobra.Command {
 	root.AddCommand(newRetryCmd(d))
 	root.AddCommand(newResumeCmd(d))
 	root.AddCommand(newServeCmd(d))
+	root.AddCommand(newVersionCmd(d))
 	return root
 }
 

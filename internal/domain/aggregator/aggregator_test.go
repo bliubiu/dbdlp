@@ -99,3 +99,73 @@ func TestAggregatePendingReview(t *testing.T) {
 		t.Errorf("期望复核状态 pending_review，got %q", f.ReviewStatus)
 	}
 }
+
+// TestAggregateHitRowDedup 同一行命中多条规则时，sample_hit 只计 1 行（docs/05 §4.1）。
+func TestAggregateHitRowDedup(t *testing.T) {
+	a := New()
+	meta := port.ColumnMeta{SchemaName: "SALES", TableName: "CUSTOMER", ColumnName: "id_no", DataType: "VARCHAR2(20)"}
+	hits := []port.Hit{
+		{RuleID: "ID_CARD", SensitiveType: "ID_CARD", VerifyPassed: true, RowNo: 1, MaskedValue: "110***********1234"},
+		{RuleID: "BANK_CARD", SensitiveType: "BANK_CARD", VerifyPassed: true, RowNo: 1, MaskedValue: "************1234"},
+		{RuleID: "ID_CARD", SensitiveType: "ID_CARD", VerifyPassed: true, RowNo: 2, MaskedValue: "110***********5678"},
+	}
+	f, err := a.Aggregate(context.Background(), meta, 4, hits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.SampleHit != 2 {
+		t.Errorf("期望命中行数 2（3 条命中覆盖 2 行），got %d", f.SampleHit)
+	}
+	if f.HitRatio != 0.5 {
+		t.Errorf("期望命中率 0.5，got %v", f.HitRatio)
+	}
+}
+
+// TestAggregateThreshold 规则阈值生效：hit_ratio 未达 threshold 不得判 high（docs/05 §4.1/§4.2）。
+func TestAggregateThreshold(t *testing.T) {
+	a := New()
+	meta := port.ColumnMeta{SchemaName: "SALES", TableName: "CUSTOMER", ColumnName: "phone", DataType: "VARCHAR2(20)"}
+	// 10 行采样，6 行命中，阈值 0.8 → 未达阈值，置信度降为 medium。
+	hits := make([]port.Hit, 0, 6)
+	for i := 1; i <= 6; i++ {
+		hits = append(hits, port.Hit{RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", VerifyPassed: true, RowNo: i, Threshold: 0.8, MaskedValue: "138****8000"})
+	}
+	f, err := a.Aggregate(context.Background(), meta, 10, hits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Confidence != string(port.ConfMedium) {
+		t.Errorf("命中率 0.6 < 阈值 0.8，期望置信度 medium，got %s", f.Confidence)
+	}
+
+	// 阈值内（0.6 ≥ 0.5）→ 保持 high。
+	for i := range hits {
+		hits[i].Threshold = 0.5
+	}
+	f, err = a.Aggregate(context.Background(), meta, 10, hits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Confidence != string(port.ConfHigh) {
+		t.Errorf("命中率 0.6 ≥ 阈值 0.5，期望置信度 high，got %s", f.Confidence)
+	}
+}
+
+// TestClassifyRiskHitRatio 未过校验但命中率达到阈值时起评 medium，低于阈值进待复核。
+func TestClassifyRiskHitRatio(t *testing.T) {
+	a := New()
+	strong := port.ColumnFinding{
+		SensitiveTypes: []string{"FIXED_PHONE"}, VerifyPassed: false, StorageForm: "plaintext",
+		HitRatio: 0.9, Hits: []port.Hit{{Threshold: 0.8}},
+	}
+	if r, _ := a.ClassifyRisk(context.Background(), strong); r != port.RiskMedium {
+		t.Errorf("格式特征强且达阈值，期望 medium，got %s", r)
+	}
+	weak := port.ColumnFinding{
+		SensitiveTypes: []string{"FIXED_PHONE"}, VerifyPassed: false, StorageForm: "plaintext",
+		HitRatio: 0.1, Hits: []port.Hit{{Threshold: 0.8}},
+	}
+	if r, _ := a.ClassifyRisk(context.Background(), weak); r != port.RiskPendingReview {
+		t.Errorf("命中率低且校验未过，期望 pending_review，got %s", r)
+	}
+}

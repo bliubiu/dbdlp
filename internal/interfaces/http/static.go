@@ -9,6 +9,17 @@ import (
 
 // 本文件实现静态资源同端口托管：/api/v1/* 优先，未知路径回落到 index.html（SPA）。
 
+// SetStaticDir 更新前端静态资源目录；serve 命令行参数覆盖配置值时调用。
+func (s *Server) SetStaticDir(dir string) {
+	if dir == "" {
+		return
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	s.staticDir = dir
+}
+
 // handleStatic 静态资源处理；静态目录不存在时统一返回 404。
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if !s.staticExists() {

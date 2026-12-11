@@ -39,6 +39,10 @@ func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn 
 			if derr != nil {
 				continue
 			}
+			// 标注采样行号：同一行命中多条规则时，字段级只计 1 行（docs/05 §4.1）。
+			for i := range cellHits {
+				cellHits[i].RowNo = total
+			}
 			hits = append(hits, cellHits...)
 		}
 		if !batch.HasMore {

@@ -93,6 +93,12 @@ type Hit struct {
 	MaskedValue   string // 仅掩码形态，不含完整明文
 	SourceForm    string // plaintext|hash|masked|encrypted
 	VerifyPassed  bool
+	// RowNo 采样行序号（1 起，0 表示未知）。由采样层填充，仅用于字段级
+	// 「命中行数」去重（docs/05 §4.1），不落 finding_hit、不进报告。
+	RowNo int
+	// Threshold 命中规则的归类阈值（0 表示未声明）。由识别层从规则带入，
+	// 仅用于聚合层 hit_ratio 比较（docs/05 §4.1），不落库。
+	Threshold float64
 }
 
 // ===== 风险与置信度 =====

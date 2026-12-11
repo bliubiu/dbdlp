@@ -90,6 +90,36 @@ func TestStaticDirMissingReturns404(t *testing.T) {
 	}
 }
 
+// TestSetStaticDirOverride 校验命令行参数覆盖静态目录：覆盖前 404，覆盖后正常托管。
+func TestSetStaticDirOverride(t *testing.T) {
+	env := newStaticEnv(t, filepath.Join(t.TempDir(), "not-exist"))
+
+	// 覆盖前：静态目录不存在，404
+	res, _ := doRequest(t, env.handler, http.MethodGet, "/", "", nil)
+	if res.StatusCode != http.StatusNotFound {
+		t.Fatalf("覆盖前期望 HTTP 404，实际 %d", res.StatusCode)
+	}
+
+	// 切换工作目录后以相对路径覆盖：内部须转为绝对路径后生效
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("web", 0o700); err != nil {
+		t.Fatalf("创建静态目录失败：%v", err)
+	}
+	if err := os.WriteFile(filepath.Join("web", "index.html"), []byte("<html>覆盖后首页</html>"), 0o600); err != nil {
+		t.Fatalf("写入首页失败：%v", err)
+	}
+	env.server.SetStaticDir("web")
+
+	// 覆盖后：SPA 回落返回新首页
+	res, body := doRequest(t, env.handler, http.MethodGet, "/any-route", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "覆盖后首页") {
+		t.Fatalf("覆盖后期望 200 且返回新首页，实际 %d：%s", res.StatusCode, string(body))
+	}
+	if !filepath.IsAbs(env.server.staticDir) {
+		t.Fatalf("SetStaticDir 未将相对路径转为绝对路径：%s", env.server.staticDir)
+	}
+}
+
 // TestStaticPathTraversalBlocked 校验目录穿越被阻断。
 func TestStaticPathTraversalBlocked(t *testing.T) {
 	root := t.TempDir()

@@ -1,0 +1,341 @@
+{
+  "dataset": "selfbuilt",
+  "task_id": "1796999575195202500-99882d783129",
+  "created_at": "2026-12-11 22:32:59",
+  "columns": {
+    "T_DBDLP_TEST_CUSTOMER.CUST_NAME": {
+      "types": [
+        "NAME"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_CUSTOMER.ID_CARD_NO": {
+      "types": [
+        "BANK_CARD",
+        "ID_CARD",
+        "SOCIAL_CREDIT_CODE"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 19,
+      "ratio": 0.95,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_CUSTOMER.MOBILE_NO": {
+      "types": [
+        "MOBILE_PHONE"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_CUSTOMER.EMAIL": {
+      "types": [
+        "DOMAIN",
+        "EMAIL"
+      ],
+      "risk": "medium_low",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 17,
+      "ratio": 0.85,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_CUSTOMER.BANK_CARD_NO": {
+      "types": [
+        "BANK_CARD",
+        "SOCIAL_CREDIT_CODE"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_CUSTOMER.REG_ADDRESS": {
+      "types": [
+        "ADDRESS"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_PERSON.REAL_NAME": {
+      "types": [
+        "NAME"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 17,
+      "ratio": 0.85,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_PERSON.FIXED_PHONE": {
+      "types": [
+        "FIXED_PHONE"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_PERSON.POST_CODE": {
+      "types": [
+        "POSTCODE"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_PERSON.HOME_ADDRESS": {
+      "types": [
+        "ADDRESS"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 19,
+      "ratio": 0.95,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_PERSON.REMARK": {
+      "types": [
+        "NAME"
+      ],
+      "risk": "pending_review",
+      "confidence": "low",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 1,
+      "ratio": 0.05,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_ENTERPRISE.COMPANY_NAME": {
+      "types": [
+        "COMPANY"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_ENTERPRISE.SOCIAL_CREDIT_CODE": {
+      "types": [
+        "SOCIAL_CREDIT_CODE"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 17,
+      "ratio": 0.85,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_ENTERPRISE.DOMAIN_NAME": {
+      "types": [
+        "DOMAIN",
+        "EMAIL"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 17,
+      "ratio": 0.85,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_ENTERPRISE.CONTACT_EMAIL": {
+      "types": [
+        "EMAIL"
+      ],
+      "risk": "medium_low",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_NETWORK.IPV4_ADDR": {
+      "types": [
+        "DOMAIN",
+        "IPV4"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_NETWORK.IPV6_ADDR": {
+      "types": [
+        "IPV6"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_NETWORK.MAC_ADDR": {
+      "types": [
+        "IPV6",
+        "MAC"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_NETWORK.HOST_DOMAIN": {
+      "types": [
+        "DOMAIN",
+        "EMAIL"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 18,
+      "ratio": 0.9,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_VEHICLE.PLATE_NO": {
+      "types": [
+        "PLATE"
+      ],
+      "risk": "medium_low",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_VEHICLE.PASSPORT_NO": {
+      "types": [
+        "PASSPORT"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 16,
+      "ratio": 0.8,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_VEHICLE.OWNER_NAME": {
+      "types": [
+        "NAME"
+      ],
+      "risk": "pending_review",
+      "confidence": "medium",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_VEHICLE.TRIP_NOTE": {
+      "types": [
+        "NAME"
+      ],
+      "risk": "pending_review",
+      "confidence": "low",
+      "verify": false,
+      "sample_total": 20,
+      "sample_hit": 1,
+      "ratio": 0.05,
+      "review": "pending_review"
+    },
+    "T_DBDLP_TEST_NEGATIVE.SAMPLE_VALUE": {
+      "types": [
+        "BANK_CARD",
+        "ID_CARD",
+        "SOCIAL_CREDIT_CODE"
+      ],
+      "risk": "medium",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 10,
+      "ratio": 0.5,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_BIGTABLE.MOBILE_NO": {
+      "types": [
+        "MOBILE_PHONE"
+      ],
+      "risk": "high",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_BIGTABLE.EMAIL": {
+      "types": [
+        "EMAIL"
+      ],
+      "risk": "medium_low",
+      "confidence": "high",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending"
+    },
+    "T_DBDLP_TEST_BIGTABLE.IPV4_ADDR": {
+      "types": [
+        "IPV4"
+      ],
+      "risk": "medium_low",
+      "confidence": "medium",
+      "verify": true,
+      "sample_total": 20,
+      "sample_hit": 20,
+      "ratio": 1.0,
+      "review": "pending"
+    }
+  }
+}

@@ -5,13 +5,39 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"dbdlp/internal/interfaces/cli"
 )
 
 func main() {
+	if isVersionOnly() {
+		cli.PrintVersion(os.Stdout)
+		return
+	}
 	if err := run(resolveConfigDir()); err != nil {
 		fmt.Fprintln(os.Stderr, "错误：", err)
 		os.Exit(1)
 	}
+}
+
+// isVersionOnly 判断是否仅执行 version 子命令；装配前短路，避免初始化密钥与存储。
+func isVersionOnly() bool {
+	skipNext := false
+	for _, a := range os.Args[1:] {
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		switch {
+		case a == "--config":
+			skipNext = true
+		case strings.HasPrefix(a, "--config="), strings.HasPrefix(a, "-"):
+			// 标志位，跳过
+		default:
+			return a == "version"
+		}
+	}
+	return false
 }
 
 // resolveConfigDir 在 cobra 解析前手动提取 --config（默认值 "."）。

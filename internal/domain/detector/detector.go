@@ -64,6 +64,7 @@ func (d *detector) DetectValue(_ context.Context, value string) ([]port.Hit, err
 				MaskedValue:   mask.ByType(r.SensitiveType, value),
 				SourceForm:    "plaintext",
 				VerifyPassed:  false,
+				Threshold:     r.Threshold,
 			})
 			continue
 		}
@@ -97,6 +98,7 @@ func (d *detector) DetectValue(_ context.Context, value string) ([]port.Hit, err
 			MaskedValue:   mask.ByType(r.SensitiveType, value),
 			SourceForm:    "plaintext",
 			VerifyPassed:  verify,
+			Threshold:     r.Threshold,
 		})
 	}
 	return hits, nil

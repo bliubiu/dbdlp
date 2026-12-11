@@ -37,6 +37,12 @@ func newServeCmd(d *Deps) *cobra.Command {
 			if static == "" {
 				static = d.StaticDir
 			}
+			// 命令行显式指定的静态目录覆盖装配值；仅打印不生效属误导，须真正下发。
+			if staticDir != "" {
+				if setter, ok := d.HTTPServer.(interface{ SetStaticDir(string) }); ok {
+					setter.SetStaticDir(staticDir)
+				}
+			}
 
 			srv := &http.Server{
 				Addr:              addr,
