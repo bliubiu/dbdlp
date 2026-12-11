@@ -510,7 +510,7 @@ export function FindingTable({
       columnHelper.accessor('verifyPassed', {
         header: 'Verify',
         cell: (info) => {
-          // 语义类（人名/公司名/地址）无结构化校验概念：未通过是预期行为，中性展示避免误读（ADR-004）
+          // 语义类（人名/公司名/地址）无结构化校验概念：未通过是预期行为，中性展示避免误读（docs/05 §6.3）
           if (isSemanticFinding(info.row.original.sensitiveTypes)) {
             return (
               <span

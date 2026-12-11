@@ -83,7 +83,7 @@ export function FindingMetaGrid({ finding }: { finding: ColumnFinding }) {
     },
     { label: '命中 / 样本', value: `${finding.sampleHit} / ${finding.sampleTotal}`, mono: true },
     {
-      // 语义类（人名/公司名/地址）无结构化校验概念：中性展示避免误读（ADR-004）
+      // 语义类（人名/公司名/地址）无结构化校验概念：中性展示避免误读（docs/05 §6.3）
       label: 'Verify',
       value: isSemanticFinding(finding.sensitiveTypes)
         ? '语义命中（无结构化校验，建议人工确认）'

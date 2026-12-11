@@ -48,7 +48,7 @@ func (d *detector) DetectValue(_ context.Context, value string) ([]port.Hit, err
 		if !r.Enabled {
 			continue
 		}
-		// 词典规则（语义类，ADR-004）：整串结构判定，VerifyPassed 恒 false
+		// 词典规则（语义类，docs/05 §6.2）：整串结构判定，VerifyPassed 恒 false
 		// → 列级进入待复核（SEM-01 强制人工复核），置信度封顶「中」。
 		if len(r.Dictionary) > 0 {
 			if !passByteScan(r.Bytescan, value) {

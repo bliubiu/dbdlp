@@ -58,7 +58,7 @@ export function toUiRisk(level: RiskLevel | string): UiRisk {
   return RISK_TO_UI[level as RiskLevel] ?? 'pending';
 }
 
-/** 敏感类型中文标签（含语义类 ADR-004；未知枚举原样回退） */
+/** 敏感类型中文标签（含语义类；未知枚举原样回退） */
 export const SENSITIVE_TYPE_LABEL: Record<string, string> = {
   MOBILE_PHONE: '手机号',
   ID_CARD: '身份证',
@@ -86,7 +86,7 @@ export function sensitiveTypeLabel(t: string): string {
   return SENSITIVE_TYPE_LABEL[t] ?? t;
 }
 
-/** 语义类类型集合（ADR-004：无结构化校验概念，Verify 列中性展示） */
+/** 语义类类型集合（无结构化校验概念，Verify 列中性展示） */
 export const SEMANTIC_TYPES = ['NAME', 'COMPANY', 'ADDRESS'];
 
 export function isSemanticType(t: string): boolean {

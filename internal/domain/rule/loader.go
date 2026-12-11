@@ -34,7 +34,7 @@ type yamlRule struct {
 		DigitsOnly  bool     `yaml:"digits_only"`
 		PrefixBytes []string `yaml:"prefix_bytes"`
 	} `yaml:"bytescan"`
-	Dictionary []string `yaml:"dictionary"` // 词典词条（语义类规则形态，ADR-004）
+	Dictionary []string `yaml:"dictionary"` // 词典词条（语义类规则形态，docs/05 §6.2）
 	DictKind   string   `yaml:"dict_kind"`  // person | company | address
 }
 

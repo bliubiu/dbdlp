@@ -8,7 +8,7 @@
 ### 🐛 Bug Fixes 问题修复
 
 - 【识别聚合】`sample_hit` 口径由「命中条数」修正为「命中样本行数」（docs/05 §4.1）：采样层为每条命中填 `port.Hit.RowNo`（1 起，仅内存使用、不落库），`aggregator` 按行号去重计数，同一行命中多条规则只计 1 行，并对 `sample_hit > sample_total` 做钳制。修复前 18 位数字串同命中身份证/银行卡/信用代码时命中率被算成 200% 封顶 100%，进而虚高置信度与风险等级；E2E 单列场景（每行命中一条规则）结果不变，`TestEngineEndToEnd` 仍为 10/10、命中率 1.0。
-- 【识别聚合】规则 `threshold` 现在真正参与判定（docs/05 §4.1/§4.2）：此前 `ComputeConfidence` 写死 `hit_ratio >= 0.5`，`rules.yaml` 配置的 0.6~0.9 阈值只进快照不生效。改为 `port.Hit.Threshold` 由识别层从规则带入、聚合层取多命中的最高阈值比较，未声明阈值回退 0.5 保持旧行为；`ClassifyRisk` 同步把「命中率低」量化为 `hit_ratio < threshold`——未过校验但命中率达阈值起评 `medium`，语义类仍固定 `pending_review`（ADR-004）。
+- 【识别聚合】规则 `threshold` 现在真正参与判定（docs/05 §4.1/§4.2）：此前 `ComputeConfidence` 写死 `hit_ratio >= 0.5`，`rules.yaml` 配置的 0.6~0.9 阈值只进快照不生效。改为 `port.Hit.Threshold` 由识别层从规则带入、聚合层取多命中的最高阈值比较，未声明阈值回退 0.5 保持旧行为；`ClassifyRisk` 同步把「命中率低」量化为 `hit_ratio < threshold`——未过校验但命中率达阈值起评 `medium`，语义类仍固定 `pending_review`（docs/05 §6.3）。
 - 【MySQL 适配】修复主键查询跨表串用缺陷：`TableStats` 关联 `information_schema.TABLE_CONSTRAINTS` 与 `KEY_COLUMN_USAGE` 时只按约束名 join，而 MySQL 各表主键约束名统一为 `PRIMARY`，22 行表会取回别表的 `ID` 作为主键，采样 SQL 报 `Unknown column 'ID' in 'order clause'`，导致 7 张表扫描失败、列级召回仅 12.5%。已补 `TABLE_NAME` 关联与 `ORDINAL_POSITION` 排序；修复后 MySQL 与其余四方言一致（8 表/44 列/27 命中/召回 24/24）。
 - 【验证】新增 `TestAggregateHitRowDedup`、`TestAggregateThreshold`、`TestClassifyRiskHitRatio` 三组用例；`go build ./...`、`go vet ./...`、`go test ./internal/...` 全绿；值级基线（docs/12 §1.2 十三类 + 语义三类）复跑数值完全一致，聚合口径变化的影响面已单列于 docs/12 §3B。
 
@@ -24,7 +24,7 @@
 ### 📚 Docs 文档更新
 
 - 新增 `docs/14-数据集金标准与端到端校验指南.md`（数据集分层、金标准字段语义、四步校验流程、指标定义与门槛、五方言实测基线、已知差距、CI 分层与范围收敛要求）；`docs/10` 增补 §3B 列级自动化校验与 §3C 五方言一致性记录；`docs/05` §4.1/§4.2/§4.3 补「落地注记（2026-12-11）」；`docs/12` 新增 §3B 聚合口径修复复测记录。
-- 恢复 `docs/decisions/ADR-004.md`（语义识别决策）：该文件此前在工作区被删而 HEAD 仍在，`docs/13` 审查报告 D-4 标注为 P1 决策留痕风险；已 `git checkout` 复原并在审查报告对应条目注明闭环。
+- 废弃并删除 `docs/decisions/ADR-004.md`（语义识别决策）：该方案已实施完毕（语义三类 precision 100%），决策内容固化在 `docs/05` §6.1~§6.3 与实现中，不再双处维护。代码注释与 `docs/05`、`docs/12` 中的 `ADR-004` 引用统一改指 `docs/05` §6.2/§6.3（词典形态与强制复核）；`docs/13` 审查报告 D-4 由「决策留痕丢失（P1）」改为「按项目方决议删除」，审查原文保留。
 
 ## [ 2026.11.15.5 ] - 0.6.0
 

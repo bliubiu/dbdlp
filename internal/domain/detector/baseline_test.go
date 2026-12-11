@@ -138,7 +138,7 @@ func TestRuleBaseline(t *testing.T) {
 	testSemanticBaseline(t, det)
 }
 
-// testSemanticBaseline 语义类（ADR-004）评测：precision ≥90% 硬断言，召回单列。
+// testSemanticBaseline 语义类（docs/05 §6.5）评测：precision ≥90% 硬断言，召回单列。
 // 正样本来自 openDLP dataset-test 的 PERSON/COMPANY_NAME/LOCATION 列（合成数据以生成意图为真值），
 // 负样本为普通业务文本（不应命中）。
 func testSemanticBaseline(t *testing.T, det port.Detector) {
@@ -180,7 +180,7 @@ func testSemanticBaseline(t *testing.T, det port.Detector) {
 		t.Logf("语义 %-6s 召回 %d/%d（%.1f%%） precision %.1f%%（误报 %d）",
 			c.name, tp, len(pos), float64(tp)/float64(maxInt(len(pos), 1))*100, precision, fp)
 		if precision < 90 {
-			t.Errorf("语义 %s precision %.1f%% < 90%%（误报 %d），按 ADR-004 需回退词典条目", c.name, precision, fp)
+			t.Errorf("语义 %s precision %.1f%% < 90%%（误报 %d），按 docs/05 §6.2 需回退词典条目", c.name, precision, fp)
 		}
 	}
 }

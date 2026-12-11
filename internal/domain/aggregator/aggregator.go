@@ -149,7 +149,7 @@ func (a *aggregator) classifyRisk(f port.ColumnFinding, threshold float64) port.
 	case f.VerifyPassed && plaintext:
 		return port.RiskMediumLow
 	case len(f.SensitiveTypes) > 0 && !f.VerifyPassed && hasMeta:
-		// 语义类无校验概念，命中即强制人工复核（ADR-004、docs/05 §6.3）。
+		// 语义类无校验概念，命中即强制人工复核（docs/05 §6.3）。
 		return port.RiskPendingReview
 	case len(f.SensitiveTypes) > 0 && !f.VerifyPassed && f.HitRatio >= eff:
 		// 仅格式命中但命中率达到规则阈值（格式特征强）→ 中风险，仍需人工确认。

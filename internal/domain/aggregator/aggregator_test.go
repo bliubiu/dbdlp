@@ -24,7 +24,7 @@ func TestClassifyRisk(t *testing.T) {
 		t.Errorf("期望 medium（校验过但缺上下文吻合），got %s", r)
 	}
 
-	// 元数据弱命中（姓名）明文 + 校验未过（语义类无校验概念）→ 强制复核（ADR-004）
+	// 元数据弱命中（姓名）明文 + 校验未过（语义类无校验概念）→ 强制复核（docs/05 §6.3）
 	f = port.ColumnFinding{SensitiveTypes: []string{"NAME"}, VerifyPassed: false, StorageForm: "plaintext"}
 	r, _ = a.ClassifyRisk(context.Background(), f)
 	if r != port.RiskPendingReview {
