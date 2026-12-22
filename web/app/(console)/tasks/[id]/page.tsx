@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { TaskDetailPage } from './TaskDetailPage';
 
 export const metadata: Metadata = {
-  title: '扫描任务详情 · 达梦敏感数据扫描发现平台',
+  title: '扫描任务详情 · 数据库敏感数据扫描发现平台',
 };
 
 /**

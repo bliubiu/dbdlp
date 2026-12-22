@@ -3,15 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"dbdlp/internal/application/datasource"
+	apprule "dbdlp/internal/application/rule"
 	"dbdlp/internal/application/scan"
 	"dbdlp/internal/domain/port"
-	"dbdlp/internal/domain/rule"
 	"dbdlp/internal/infrastructure/config"
 	"dbdlp/internal/infrastructure/crypto"
 	dsdriver "dbdlp/internal/infrastructure/datasource"
@@ -20,6 +21,7 @@ import (
 	"dbdlp/internal/infrastructure/store"
 	"dbdlp/internal/interfaces/cli"
 	httpapi "dbdlp/internal/interfaces/http"
+	webfs "dbdlp/web"
 	"github.com/spf13/cobra"
 )
 
@@ -86,7 +88,12 @@ func NewApp(configDir string) (*App, error) {
 
 	driverFactory := func(d port.Dialect) (port.Driver, error) { return dsdriver.NewDriver(d) }
 	reporterFactory := func(f port.ReportFormat) (port.Reporter, error) { return reporter.New(f) }
-	rulesLoader := func() ([]port.Rule, string, error) { return rule.BuildRules(cfg.RulesFilePath()) }
+	ruleSvc := apprule.NewService(st)
+	if err := ruleSvc.Seed(context.Background()); err != nil {
+		app.Close()
+		return nil, err
+	}
+	rulesLoader := func() ([]port.Rule, string, error) { return ruleSvc.Load(context.Background()) }
 
 	scanSvc := scan.NewService(st, driverFactory, reporterFactory, rulesLoader, cipher.Decrypt, logger, cfg.Scan.SampleRows, cfg.Scan.MaxTextLen).
 		WithScheduling(cfg.Scan.BatchIntervalMs, cfg.Scan.LowPeakWindow).
@@ -100,14 +107,24 @@ func NewApp(configDir string) (*App, error) {
 	}
 
 	// HTTP API 与前端静态资源托管（[web].enabled=false 时不装配）。
+	// 静态资源两级来源：磁盘 static_dir 存在时优先读磁盘（不重编译即可更新前端），
+	// 缺失时回退 go:embed 内嵌资源（单文件部署）。
 	var httpHandler http.Handler
 	staticDir := ""
+	staticEmbedded := false
 	if cfg.Web.Enabled {
 		staticDir = resolveUnder(configDir, cfg.Web.StaticDir)
+		embedded := fs.FS(nil)
+		if info, err := os.Stat(staticDir); err != nil || !info.IsDir() {
+			staticDir = ""
+			embedded = webfs.StaticFS
+			staticEmbedded = true
+		}
 		h, err := httpapi.New(httpapi.Deps{
 			Store:           st,
 			ScanSvc:         scanSvc,
 			DsSvc:           dsSvc,
+			RuleSvc:         ruleSvc,
 			ReporterFactory: reporterFactory,
 			RulesLoader:     rulesLoader,
 			Logger:          logger,
@@ -120,6 +137,7 @@ func NewApp(configDir string) (*App, error) {
 				RetentionDays:   cfg.Log.RetentionDays,
 			},
 			StaticDir:        staticDir,
+			EmbeddedFS:       embedded,
 			Cipher:           cipher,
 			DefaultAlgorithm: cfg.DefaultAlgorithm(),
 			ReportOutDir:     reportOutDir,
@@ -136,6 +154,7 @@ func NewApp(configDir string) (*App, error) {
 		ReportOutDir:    reportOutDir,
 		Listen:          cfg.Web.Listen,
 		StaticDir:       staticDir,
+		StaticEmbedded:  staticEmbedded,
 		HTTPServer:      httpHandler,
 		Store:           st,
 		ScanSvc:         scanSvc,
@@ -147,23 +166,39 @@ func NewApp(configDir string) (*App, error) {
 	return app, nil
 }
 
-// bootstrapAdmin 按环境变量引导控制台管理员账号（DBDLP_ADMIN_USER / DBDLP_ADMIN_PASSWORD）。
-// 口令只从环境变量读取，不落配置文件、不进日志；账号已存在时不覆盖其口令。
+// bootstrapAdmin 引导控制台管理员账号。
+// 未提供环境变量且库中无任何账号时，创建默认 admin/admin 并强制首次登录改密；
+// 提供环境变量时按其口令创建普通管理员（不强制改密），已存在账号不覆盖口令。
 func bootstrapAdmin(st *store.SQLiteStore, logger port.Logger) error {
+	ctx := context.Background()
 	user := strings.TrimSpace(os.Getenv("DBDLP_ADMIN_USER"))
 	if user == "" {
+		exists, err := st.HasAnyUser(ctx)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return nil
+		}
+		created, err := st.EnsureAdminUser(ctx, "admin", "admin", "系统管理员", true)
+		if err != nil {
+			return fmt.Errorf("创建默认管理员账号失败：%w", err)
+		}
+		if created && logger != nil {
+			logger.Info(ctx, "已创建默认管理员账号，首次登录必须修改初始口令", port.Field{Key: "账号", Value: "admin"})
+		}
 		return nil
 	}
 	pass := os.Getenv("DBDLP_ADMIN_PASSWORD")
 	if pass == "" {
 		return fmt.Errorf("已设置 DBDLP_ADMIN_USER，但缺少 DBDLP_ADMIN_PASSWORD")
 	}
-	created, err := st.EnsureAdminUser(context.Background(), user, pass, "系统管理员")
+	created, err := st.EnsureAdminUser(ctx, user, pass, "系统管理员", false)
 	if err != nil {
 		return fmt.Errorf("引导控制台管理员账号失败：%w", err)
 	}
 	if created && logger != nil {
-		logger.Info(context.Background(), "已创建控制台管理员账号", port.Field{Key: "账号", Value: user})
+		logger.Info(ctx, "已创建控制台管理员账号", port.Field{Key: "账号", Value: user})
 	}
 	return nil
 }

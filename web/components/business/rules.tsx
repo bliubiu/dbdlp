@@ -3,10 +3,8 @@
 /**
  * dbdlp 控制台 · P11 规则管理业务组件
  *
- * 包含：*RuleTable、*RuleDetailPanel、*RuleVersionBadge、*RuleSnapshotList
- *
- * 边界（04 文档 §2.3、§10 禁止项 10）：**规则只读查看**，不提供在线编辑列。
- * 规则加载失败（2002）由页面以中文 Alert 呈现。
+ * 包含：*RuleTable、*RuleDetailPanel、*RuleVersionBadge、*RuleSnapshotList、*RuleFormDialog
+ * 规则真源为数据库，rules.yaml 仅作导入导出物料。
  */
 
 import * as React from 'react';
@@ -18,15 +16,35 @@ import {
   Gauge,
   GitBranch,
   Info,
-  Lock,
+  Pencil,
+  Plus,
   ShieldCheck,
-  ShieldExclamationPoint,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
+import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow, NumericCell } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/format';
-import type { RuleItem, RuleSnapshot } from '@/types/api';
+import type { RuleItem, RuleSnapshot, RuleWriteInput } from '@/types/api';
+
+const VERIFIERS = [
+  '',
+  'id_card_checksum',
+  'luhn',
+  'mobile_segment',
+  'email_format',
+  'social_credit_code',
+  'passport',
+  'plate',
+  'postcode',
+  'ipv4',
+];
+
+const DICT_KINDS = ['', 'person', 'company', 'address'];
+
+const fieldClass =
+  'w-full rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]';
 
 /* ----------------------------------------------------------- *RuleVersionBadge */
 
@@ -42,17 +60,23 @@ export function RuleVersionBadge({ version }: { version: string }) {
 
 /* ------------------------------------------------------------------ *RuleTable */
 
-/** 规则清单表（只读） */
+/** 规则清单表（支持启停、编辑、删除） */
 export function RuleTable({
   rules,
   loading,
   selectedId,
   onSelect,
+  onEdit,
+  onToggle,
+  onDelete,
 }: {
   rules: RuleItem[];
   loading?: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onEdit: (rule: RuleItem) => void;
+  onToggle: (rule: RuleItem) => void;
+  onDelete: (rule: RuleItem) => void;
 }) {
   if (loading) {
     return (
@@ -73,7 +97,7 @@ export function RuleTable({
           <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
             <tr>
               <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
-                规则名称
+                规则标识
               </th>
               <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 敏感类型
@@ -88,45 +112,46 @@ export function RuleTable({
                 状态
               </th>
               <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
-                校验
+                来源
+              </th>
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+                操作
               </th>
             </tr>
           </thead>
           <tbody>
             {rules.length === 0 ? (
               <tr>
-                <td colSpan={6} className="h-[160px] text-center">
+                <td colSpan={7} className="h-[160px] text-center">
                   <div className="flex flex-col items-center gap-[var(--space-2)]">
                     <ShieldCheck size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                    <p className="text-[var(--text-sm)] text-[var(--muted)]">该版本没有可用规则</p>
+                    <p className="text-[var(--text-sm)] text-[var(--muted)]">暂无规则，可点击「新增规则」或导入物料</p>
                   </div>
                 </td>
               </tr>
             ) : (
               rules.map((rule) => (
                 <tr
-                  key={rule.id}
-                  onClick={() => onSelect(rule.id)}
-                  aria-selected={selectedId === rule.id}
+                  key={rule.ruleId}
+                  onClick={() => onSelect(rule.ruleId)}
+                  aria-selected={selectedId === rule.ruleId}
                   className={
                     'cursor-pointer bg-[var(--table-row-bg)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--table-row-bg-hover)] ' +
-                    (selectedId === rule.id ? 'bg-[var(--table-row-bg-selected)]' : '')
+                    (selectedId === rule.ruleId ? 'bg-[var(--table-row-bg-selected)]' : '')
                   }
                 >
-                  <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle text-[var(--fg)]">
-                    {rule.name}
+                  <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg)]">
+                    {rule.ruleId}
                   </td>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle text-[var(--fg-2)]">
                     {rule.sensitiveType}
                   </td>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle">
-                    <span className="block max-w-[280px] truncate font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg-2)]">
-                      {rule.pattern}
+                    <span className="block max-w-[260px] truncate font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg-2)]">
+                      {rule.regex || (rule.dictionary?.length ? `词典：${rule.dictKind}` : '—')}
                     </span>
                   </td>
-                  <NumericCell className="text-[var(--text-xs)]">
-                    {rule.threshold ?? '—'}
-                  </NumericCell>
+                  <NumericCell className="text-[var(--text-xs)]">{rule.threshold}</NumericCell>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle">
                     {rule.enabled ? (
                       <Badge tone="success">
@@ -136,24 +161,27 @@ export function RuleTable({
                     ) : (
                       <Badge tone="neutral">
                         <CircleSlash2 size={12} aria-hidden="true" />
-                        禁用
+                        停用
                       </Badge>
                     )}
                   </td>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle">
-                    {rule.validateStatus === 'valid' ? (
-                      <Badge tone="info">
-                        <BadgeCheck size={12} aria-hidden="true" />
-                        通过
-                      </Badge>
-                    ) : rule.validateStatus === 'invalid' ? (
-                      <Badge tone="danger">
-                        <ShieldExclamationPoint size={12} aria-hidden="true" />
-                        未通过
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">未校验</Badge>
-                    )}
+                    <Badge tone={rule.custom ? 'info' : 'neutral'}>{rule.custom ? '自定义' : '内置'}</Badge>
+                  </td>
+                  <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle text-right">
+                    <div className="inline-flex items-center gap-[var(--space-1)]" onClick={(e) => e.stopPropagation()}>
+                      <Button variant="ghost" size="sm" onClick={() => onToggle(rule)}>
+                        {rule.enabled ? '停用' : '启用'}
+                      </Button>
+                      <Button variant="ghost" size="icon" aria-label={`编辑规则 ${rule.ruleId}`} onClick={() => onEdit(rule)}>
+                        <Pencil size={14} aria-hidden="true" />
+                      </Button>
+                      {rule.custom ? (
+                        <Button variant="ghost" size="icon" aria-label={`删除规则 ${rule.ruleId}`} onClick={() => onDelete(rule)}>
+                          <Trash2 size={14} aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -167,8 +195,8 @@ export function RuleTable({
 
 /* ------------------------------------------------------------- *RuleDetailPanel */
 
-/** 规则详情面板（只读） */
-export function RuleDetailPanel({ rule }: { rule: RuleItem | null }) {
+/** 规则详情面板 */
+export function RuleDetailPanel({ rule, onEdit }: { rule: RuleItem | null; onEdit: (rule: RuleItem) => void }) {
   if (!rule) {
     return (
       <Card className="sticky top-[var(--space-3)]">
@@ -179,32 +207,22 @@ export function RuleDetailPanel({ rule }: { rule: RuleItem | null }) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">在左侧清单中选择一条规则查看详情。</p>
+          <p className="text-[var(--text-sm)] text-[var(--muted)]">在左侧清单中选择一条规则查看或调整。</p>
         </CardContent>
       </Card>
     );
   }
 
   const rows = [
-    { label: '规则编号', value: rule.id, mono: true },
-    { label: '规则名称', value: rule.name },
+    { label: '规则标识', value: rule.ruleId, mono: true },
     { label: '敏感类型', value: rule.sensitiveType },
-    { label: '匹配模式', value: rule.pattern, mono: true },
-    { label: '命中阈值', value: rule.threshold !== undefined ? String(rule.threshold) : '—' },
-    {
-      label: '启用状态',
-      value: rule.enabled ? '启用' : '禁用',
-    },
-    {
-      label: '校验状态',
-      value:
-        rule.validateStatus === 'valid'
-          ? '通过'
-          : rule.validateStatus === 'invalid'
-            ? '未通过'
-            : '未校验',
-    },
-    { label: '规则说明', value: rule.description || '—' },
+    { label: '匹配模式', value: rule.regex || '词典规则', mono: true },
+    { label: '校验器', value: rule.verifier || '无' },
+    { label: '命中阈值', value: String(rule.threshold) },
+    { label: '启用状态', value: rule.enabled ? '启用' : '停用' },
+    { label: '规则来源', value: rule.custom ? '自定义' : '内置' },
+    { label: '词典类型', value: rule.dictKind || '—' },
+    { label: '词典词条', value: rule.dictionary?.length ? rule.dictionary.join('、') : '—' },
   ];
 
   return (
@@ -214,9 +232,12 @@ export function RuleDetailPanel({ rule }: { rule: RuleItem | null }) {
           <ShieldCheck size={20} aria-hidden="true" />
           规则详情
         </CardTitle>
-        <CardDescription className="flex items-center gap-[var(--space-1)]">
-          <Lock size={12} aria-hidden="true" />
-          只读查看，规则变更需在服务端配置文件调整并重新发布版本
+        <CardDescription className="flex items-center justify-between gap-[var(--space-2)]">
+          <span>数据库为唯一真源，变更后新建任务即时生效</span>
+          <Button variant="secondary" size="sm" onClick={() => onEdit(rule)}>
+            <Pencil size={14} aria-hidden="true" />
+            编辑
+          </Button>
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-[var(--space-2)]">
@@ -267,7 +288,7 @@ export function RuleSnapshotList({
           <GitBranch size={20} aria-hidden="true" />
           版本快照
         </CardTitle>
-        <CardDescription>选择历史版本查看当时的规则清单</CardDescription>
+        <CardDescription>选择历史版本查看当时的规则摘要；当前版本始终取自数据库真源</CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         <Table>
@@ -314,5 +335,148 @@ export function RuleSnapshotList({
         </Table>
       </CardContent>
     </Card>
+  );
+}
+
+/* ----------------------------------------------------------- *RuleFormDialog */
+
+/** 新增/编辑规则表单弹窗 */
+export function RuleFormDialog({
+  rule,
+  onClose,
+  onSubmit,
+}: {
+  rule: RuleItem | null;
+  onClose: () => void;
+  onSubmit: (input: RuleWriteInput, editing: boolean) => Promise<boolean>;
+}) {
+  const editing = rule !== null;
+  const [ruleId, setRuleId] = React.useState(rule?.ruleId ?? '');
+  const [sensitiveType, setSensitiveType] = React.useState(rule?.sensitiveType ?? '');
+  const [regex, setRegex] = React.useState(rule?.regex ?? '');
+  const [verifier, setVerifier] = React.useState(rule?.verifier ?? '');
+  const [threshold, setThreshold] = React.useState(String(rule?.threshold ?? 0.5));
+  const [enabled, setEnabled] = React.useState(rule?.enabled ?? true);
+  const [dictKind, setDictKind] = React.useState(rule?.dictKind ?? '');
+  const [dictionary, setDictionary] = React.useState((rule?.dictionary ?? []).join('\n'));
+  const [minLen, setMinLen] = React.useState(String(rule?.bytescan?.minLen ?? 0));
+  const [maxLen, setMaxLen] = React.useState(String(rule?.bytescan?.maxLen ?? 0));
+  const [prefixBytes, setPrefixBytes] = React.useState((rule?.bytescan?.prefixBytes ?? []).join(','));
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    const th = Number(threshold);
+    if (!Number.isFinite(th) || th <= 0 || th > 1) {
+      setError('命中阈值须为 0 到 1 之间的数值');
+      return;
+    }
+    setSaving(true);
+    const ok = await onSubmit(
+      {
+        ruleId: ruleId.trim().toUpperCase(),
+        sensitiveType: sensitiveType.trim() || ruleId.trim().toUpperCase(),
+        enabled,
+        regex: regex.trim(),
+        verifier,
+        threshold: th,
+        dictKind,
+        dictionary: dictionary.split('\n').map((s) => s.trim()).filter(Boolean),
+        bytescan: {
+          minLen: Number(minLen) || 0,
+          maxLen: Number(maxLen) || 0,
+          digitsOnly: rule?.bytescan?.digitsOnly ?? false,
+          prefixBytes: prefixBytes.split(',').map((s) => s.trim()).filter(Boolean),
+        },
+      },
+      editing,
+    );
+    setSaving(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/40 p-[var(--space-4)]">
+      <Card className="max-h-[90vh] w-full max-w-[640px] overflow-auto">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-[var(--space-2)]">
+            <Plus size={18} aria-hidden="true" />
+            {editing ? `编辑规则 ${rule?.ruleId}` : '新增规则'}
+          </CardTitle>
+          <CardDescription>规则保存后立即生成新版本，对新建扫描任务生效</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--space-3)]">
+            {error ? <Alert tone="danger" title="校验未通过">{error}</Alert> : null}
+            <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                规则标识（必填，大写字母/数字/下划线）
+                <input className={fieldClass} value={ruleId} disabled={editing} required onChange={(e) => setRuleId(e.target.value)} placeholder="CUSTOM_EMP_NO" />
+              </label>
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                敏感类型
+                <input className={fieldClass} value={sensitiveType} onChange={(e) => setSensitiveType(e.target.value)} placeholder="EMPLOYEE_NO" />
+              </label>
+            </div>
+            <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              正则表达式（词典规则可留空）
+              <input className={fieldClass} value={regex} onChange={(e) => setRegex(e.target.value)} placeholder="^EMP[0-9]{8}$" />
+            </label>
+            <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-3">
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                校验器
+                <select className={fieldClass} value={verifier} onChange={(e) => setVerifier(e.target.value)}>
+                  {VERIFIERS.map((v) => <option key={v} value={v}>{v || '无'}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                命中阈值（0~1）
+                <input className={fieldClass} type="number" step="0.05" min="0.05" max="1" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                词典类型
+                <select className={fieldClass} value={dictKind} onChange={(e) => setDictKind(e.target.value)}>
+                  {DICT_KINDS.map((v) => <option key={v} value={v}>{v || '无'}</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              词典词条（每行一条，选填）
+              <textarea className={fieldClass} rows={3} value={dictionary} onChange={(e) => setDictionary(e.target.value)} />
+            </label>
+            <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-3">
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                字节扫描最小长度
+                <input className={fieldClass} type="number" min="0" value={minLen} onChange={(e) => setMinLen(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                字节扫描最大长度
+                <input className={fieldClass} type="number" min="0" value={maxLen} onChange={(e) => setMaxLen(e.target.value)} />
+              </label>
+              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+                前缀字节（逗号分隔）
+                <input className={fieldClass} value={prefixBytes} onChange={(e) => setPrefixBytes(e.target.value)} />
+              </label>
+            </div>
+            <label className="flex items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)]">
+              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+              启用该规则
+            </label>
+            <div className="flex justify-end gap-[var(--space-2)]">
+              <Button type="button" variant="ghost" onClick={onClose}>
+                <X size={14} aria-hidden="true" />
+                取消
+              </Button>
+              <Button type="submit" loading={saving}>
+                <BadgeCheck size={14} aria-hidden="true" />
+                保存规则
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

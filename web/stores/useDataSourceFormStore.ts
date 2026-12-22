@@ -33,7 +33,7 @@ export interface DataSourceFormValues {
 
 export const emptyFormValues: DataSourceFormValues = {
   name: '',
-  dialect: 'dm',
+  dialect: 'dameng',
   host: '',
   port: 5236,
   serviceName: '',

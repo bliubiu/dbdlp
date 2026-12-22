@@ -32,6 +32,8 @@ interface DataSourceState {
   selected: string[];
   /** 最近一次重测结果（id → 结果） */
   testResults: Record<string, { ok: boolean; message: string; latencyMs: number }>;
+  /** 正在执行连接测试的数据源 id 集合 */
+  testing: Record<string, boolean>;
   fetchList: (query?: Partial<DataSourceQuery>) => Promise<void>;
   setKeyword: (keyword: string) => void;
   setDialect: (dialect: string) => void;
@@ -56,6 +58,7 @@ export const useDataSourceStore = create<DataSourceState>((set, get) => ({
   sort: '',
   selected: [],
   testResults: {},
+  testing: {},
 
   fetchList: async (query) => {
     const state = get();
@@ -99,6 +102,7 @@ export const useDataSourceStore = create<DataSourceState>((set, get) => ({
   clearSelected: () => set({ selected: [] }),
 
   testOne: async (id) => {
+    set({ testing: { ...get().testing, [id]: true } });
     try {
       const result = await testDataSource(id);
       set({
@@ -115,6 +119,10 @@ export const useDataSourceStore = create<DataSourceState>((set, get) => ({
           [id]: { ok: false, message, latencyMs: 0 },
         },
       });
+    } finally {
+      const next = { ...get().testing };
+      delete next[id];
+      set({ testing: next });
     }
   },
 

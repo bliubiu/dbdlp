@@ -15,9 +15,9 @@ import {
   CircleCheck,
   CircleX,
   Database,
-  Ellipsis,
   ListChecks,
   ListFilter,
+  Loader2,
   Pencil,
   PlugZap,
   Plus,
@@ -34,10 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card, CardContent, Skeleton } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  HintTooltip,
   Select,
   SelectContent,
   SelectItem,
@@ -101,11 +98,10 @@ export function DataSourceFilterBar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="">全部方言</SelectItem>
-              <SelectItem value="dm">达梦 dm</SelectItem>
-              <SelectItem value="mysql">MySQL</SelectItem>
               <SelectItem value="oracle">Oracle</SelectItem>
-              <SelectItem value="postgresql">PostgreSQL</SelectItem>
-              <SelectItem value="kingbase">Kingbase</SelectItem>
+              <SelectItem value="dameng">达梦 dameng</SelectItem>
+              <SelectItem value="mysql">MySQL</SelectItem>
+              <SelectItem value="postgres">PostgreSQL</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -152,10 +148,20 @@ export function BulkActionBar({
 export function ConnectionStateBadge({
   state,
   testResult,
+  testing,
 }: {
   state: string;
   testResult?: { ok: boolean; message: string };
+  testing?: boolean;
 }) {
+  if (testing) {
+    return (
+      <Badge tone="info">
+        <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+        测试中…
+      </Badge>
+    );
+  }
   if (testResult) {
     return testResult.ok ? (
       <Badge tone="success">
@@ -247,6 +253,7 @@ export function DataSourceTable({
   onTest,
   onDelete,
   testResults,
+  testing,
   loading,
 }: {
   items: DataSource[];
@@ -256,6 +263,7 @@ export function DataSourceTable({
   onTest: (id: string) => void;
   onDelete: (item: DataSource) => void;
   testResults: Record<string, { ok: boolean; message: string }>;
+  testing: Record<string, boolean>;
   loading?: boolean;
 }) {
   const columns = React.useMemo(
@@ -316,6 +324,7 @@ export function DataSourceTable({
           <ConnectionStateBadge
             state={row.original.connectionState}
             testResult={testResults[row.original.id]}
+            testing={testing[row.original.id]}
           />
         ),
       }),
@@ -330,46 +339,40 @@ export function DataSourceTable({
         header: '操作',
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-[var(--space-1)]">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onTest(row.original.id)}
-              aria-label={`测试 ${row.original.name} 的连接`}
-            >
-              <PlugZap size={16} aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              asChild
-              aria-label={`编辑 ${row.original.name}`}
-            >
-              <Link href={`/datasources/${row.original.id}/edit`}>
-                <Pencil size={16} aria-hidden="true" />
-              </Link>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={`${row.original.name} 的更多操作`}>
-                  <Ellipsis size={16} aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => onTest(row.original.id)}>
-                  <PlugZap size={16} aria-hidden="true" />
-                  只读连接测试
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onDelete(row.original)}>
-                  <Trash size={16} aria-hidden="true" />
-                  删除数据源
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <HintTooltip content={`对 ${row.original.name} 执行只读连接测试`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                loading={testing[row.original.id]}
+                onClick={() => onTest(row.original.id)}
+                aria-label={`测试 ${row.original.name} 的连接`}
+              >
+                <PlugZap size={16} aria-hidden="true" />
+              </Button>
+            </HintTooltip>
+            <HintTooltip content={`编辑数据源 ${row.original.name}`}>
+              <Button variant="ghost" size="icon" asChild aria-label={`编辑 ${row.original.name}`}>
+                <Link href={`/datasources/${row.original.id}/edit`}>
+                  <Pencil size={16} aria-hidden="true" />
+                </Link>
+              </Button>
+            </HintTooltip>
+            <HintTooltip content={`删除数据源 ${row.original.name}`}>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={testing[row.original.id]}
+                onClick={() => onDelete(row.original)}
+                aria-label={`删除 ${row.original.name}`}
+              >
+                <Trash size={16} aria-hidden="true" />
+              </Button>
+            </HintTooltip>
           </div>
         ),
       }),
     ],
-    [items, selected, onToggle, onToggleAll, onTest, onDelete, testResults],
+    [items, selected, onToggle, onToggleAll, onTest, onDelete, testResults, testing],
   );
 
   const table = useReactTable({

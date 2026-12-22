@@ -4,6 +4,7 @@ package scan
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"dbdlp/internal/application"
 	"dbdlp/internal/domain/detector"
@@ -88,6 +89,39 @@ func (s *Service) Run(ctx context.Context, dataSourceID, reportFormat, outDir st
 
 func (s *Service) RunConfig(ctx context.Context, cfg port.DataSourceConfig, scope port.ScanScope, reportFormat, outDir string) (string, error) {
 	return s.runPipeline(ctx, cfg, scope, reportFormat, outDir)
+}
+
+// DefaultBatchParallel 批量扫描默认并发数。
+const DefaultBatchParallel = 3
+
+// RunBatch 并发扫描多个数据源：每个数据源独立建任务并后台执行，
+// parallel 为同时执行的扫描任务数（<=0 时取默认 3）。
+// 任务体使用与请求解耦的上下文：调用方（HTTP 请求）返回后扫描继续，直至终态落库。
+func (s *Service) RunBatch(ctx context.Context, dataSourceIDs []string, parallel int, reportFormat, outDir string) {
+	if parallel <= 0 {
+		parallel = DefaultBatchParallel
+	}
+	// 剥离请求取消信号但保留日志取值等上下文值；扫描生命周期不随 HTTP 请求结束。
+	bctx := context.WithoutCancel(ctx)
+	s.log(bctx, port.LevelINFO, "批量扫描已受理",
+		port.Field{Key: "数据源数", Value: fmt.Sprintf("%d", len(dataSourceIDs))},
+		port.Field{Key: "并发数", Value: fmt.Sprintf("%d", parallel)})
+	sem := make(chan struct{}, parallel)
+	var wg sync.WaitGroup
+	for _, id := range dataSourceIDs {
+		wg.Add(1)
+		go func(id string) {
+			defer wg.Done()
+			// 拿到并发配额后才建任务：任务列表中「运行中」数量与实际执行数一致。
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			if _, err := s.Run(bctx, id, reportFormat, outDir); err != nil {
+				s.log(bctx, port.LevelERROR, "批量扫描任务执行失败",
+					port.Field{Key: "数据源ID", Value: id},
+					port.Field{Key: "原因", Value: err.Error()})
+			}
+		}(id)
+	}
 }
 
 func (s *Service) runPipeline(ctx context.Context, cfg port.DataSourceConfig, scope port.ScanScope, reportFormat, outDir string) (string, error) {

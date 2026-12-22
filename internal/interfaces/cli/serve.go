@@ -19,7 +19,8 @@ func newServeCmd(d *Deps) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "启动 Web 控制台与 HTTP API",
-		Long: "启动 HTTP API 并托管前端静态资源（web/out）。\n" +
+		Long: "启动 HTTP API 并托管前端静态资源：磁盘 static_dir 存在时优先读磁盘，\n" +
+			"缺失时回退编译期内嵌资源（单文件部署）；可用 --static-dir 显式指定磁盘目录。\n" +
 			"首次启动需提供控制台管理员账号：设置环境变量 DBDLP_ADMIN_USER 与 DBDLP_ADMIN_PASSWORD，\n" +
 			"账号不存在时自动创建（已存在则不覆盖口令）。",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -62,6 +63,8 @@ func newServeCmd(d *Deps) *cobra.Command {
 				cmd.Printf("控制台已启动：http://%s\n", addr)
 				if static != "" {
 					cmd.Printf("静态资源目录：%s\n", static)
+				} else if d.StaticEmbedded {
+					cmd.Printf("静态资源：内嵌（单文件模式，可用 --static-dir 指向磁盘目录覆盖）\n")
 				}
 				if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 					errCh <- err

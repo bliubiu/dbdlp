@@ -13,6 +13,7 @@
 - **报告**：Excel 六 Sheet（概览/字段台账/命中明细/复核记录/规则清单/任务记录，`NewStreamWriter` 流式）/ HTML 审计报告 / JSON 明细；**三处脱敏缺一不可**——SQL 字面量、运行日志、报告文件；`127.0.0.1`/`localhost` 保留完整。
 - **安全**：数据源凭据 `ENC(base64)` 加密落库（AES-256-GCM 主选 / SM4-GCM-SIV 国密，算法标签自动路由），密钥 32 字节存 `.dbdlp/key`（0600）；控制台 bcrypt 登录、连续失败锁定、操作审计留痕。
 - **Web 控制台**：Next.js 16 App Router 静态导出，Go 进程同端口托管；14 个页面（总览/数据源/任务/台账/报告/规则/配置），ECharts ＋ TanStack Table ＋ Zustand，设计令牌体系（`docs/design-tokens.css`）。
+- **单文件部署**：前端静态产物经 `go:embed` 打进二进制；磁盘存在 `web/out` 时优先读磁盘（不重编译即可更新前端），缺失时回退内嵌资源，`serve` 模式下二进制＋配置目录即可运行。发布构建一键脚本：`scripts/build-release.sh`。
 
 ## 架构
 
@@ -37,11 +38,13 @@ go build -o dbdlp.exe ./cmd/dbdlp
 # 只读扫描并导出报告（excel/html/json 可多选）
 ./dbdlp.exe scan --datasource <数据源ID> --report excel,html,json
 
-# 启动控制台（REST API + 前端静态资源同端口）
-DBDLP_ADMIN_USER=admin DBDLP_ADMIN_PASSWORD=<口令> ./dbdlp.exe serve --listen 127.0.0.1:8080
+# 启动控制台（REST API + 前端静态资源同端口；无 web/out 时自动使用内嵌资源）
+./dbdlp.exe serve --listen 127.0.0.1:8080
 ```
 
-运行配置文件 `dbdlp.toml`（命令行参数 ＞ 配置文件 ＞ 默认值）；自定义规则见 `configs/rules.yaml`。
+控制台账号：全新环境首次启动自动创建默认账号 `admin` / `admin`，首次登录必须修改初始密码，改密成功后会话立即失效，需用新密码重新登录才能访问控制台。如需自定义初始管理员，可在首次启动前设置环境变量 `DBDLP_ADMIN_USER` 与 `DBDLP_ADMIN_PASSWORD`（该方式创建的账号不强制改密）；账号已存在时不会覆盖其口令。
+
+运行配置文件 `dbdlp.toml`（命令行参数 ＞ 配置文件 ＞ 默认值）；规则以数据库 `rule_definition` 表为运行期唯一真源，可在控制台「规则管理」新增/调整/启停/删除，`configs/rules.yaml` 仅作导入/导出物料载体（非必须文件，修改后需通过规则页「导入物料」合并进数据库才生效）。
 
 ## 测试
 

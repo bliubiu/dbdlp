@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"dbdlp/internal/application/datasource"
+	apprule "dbdlp/internal/application/rule"
 	"dbdlp/internal/application/scan"
 	"dbdlp/internal/domain/port"
 )
@@ -28,12 +30,14 @@ type Deps struct {
 	Store           port.Store
 	ScanSvc         *scan.Service
 	DsSvc           *datasource.Service
+	RuleSvc         *apprule.Service
 	ReporterFactory func(format port.ReportFormat) (port.Reporter, error)
 	RulesLoader     func() ([]port.Rule, string, error)
 	Logger          port.Logger
 	SessionTTLMin   int
 	ConfigEcho      ConfigEcho
 	StaticDir       string // 静态资源目录；为空则不托管前端
+	EmbeddedFS      fs.FS  // 内嵌前端静态资源（go:embed）；磁盘 static_dir 缺失时的回退
 
 	// 以下为可选增强项，不填时使用内置默认值。
 	Cipher           port.Cipher    // 必填：解密数据源凭据（缺失直接启动失败，绝不明文落库）
@@ -50,6 +54,7 @@ type Server struct {
 	store           port.Store
 	scanSvc         *scan.Service
 	dsSvc           *datasource.Service
+	ruleSvc         *apprule.Service
 	reporterFactory func(format port.ReportFormat) (port.Reporter, error)
 	rulesLoader     func() ([]port.Rule, string, error)
 	logger          port.Logger
@@ -57,6 +62,7 @@ type Server struct {
 	defaultAlg      port.Algorithm
 	configEcho      ConfigEcho
 	staticDir       string
+	embeddedFS      fs.FS
 	reportOutDir    string
 	sessionTTL      time.Duration
 	maxImportRows   int
@@ -97,12 +103,14 @@ func newServer(deps Deps) (*Server, error) {
 		store:           deps.Store,
 		scanSvc:         deps.ScanSvc,
 		dsSvc:           deps.DsSvc,
+		ruleSvc:         deps.RuleSvc,
 		reporterFactory: deps.ReporterFactory,
 		rulesLoader:     deps.RulesLoader,
 		logger:          deps.Logger,
 		cipher:          deps.Cipher,
 		configEcho:      deps.ConfigEcho,
 		staticDir:       deps.StaticDir,
+		embeddedFS:      deps.EmbeddedFS,
 		reportOutDir:    "reports",
 		sessionTTL:      8 * time.Hour,
 		maxImportRows:   5000,
@@ -151,6 +159,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/v1/auth/logout", s.authed(s.handleLogout))
 	mux.HandleFunc("GET /api/v1/auth/me", s.authed(s.handleMe))
+	mux.HandleFunc("POST /api/v1/auth/change-password", s.authed(s.handleChangePassword))
 
 	// 数据源
 	mux.HandleFunc("GET /api/v1/datasources", s.authed(s.handleListDataSources))
@@ -179,9 +188,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/reviews", s.authed(s.handleCreateReview))
 	mux.HandleFunc("GET /api/v1/reviews", s.authed(s.handleListReviews))
 
-	// 规则
+	// 规则（DB 为唯一真源，YAML 仅作导入导出物料）
 	mux.HandleFunc("GET /api/v1/rules", s.authed(s.handleListRules))
 	mux.HandleFunc("GET /api/v1/rules/snapshots", s.authed(s.handleListRuleSnapshots))
+	mux.HandleFunc("GET /api/v1/rules/export", s.authed(s.handleExportRules))
+	mux.HandleFunc("POST /api/v1/rules", s.authed(s.handleCreateRule))
+	mux.HandleFunc("POST /api/v1/rules/import", s.authed(s.handleImportRules))
+	mux.HandleFunc("PATCH /api/v1/rules/{id}", s.authed(s.handleUpdateRule))
+	mux.HandleFunc("DELETE /api/v1/rules/{id}", s.authed(s.handleDeleteRule))
 
 	// 报告
 	mux.HandleFunc("POST /api/v1/reports", s.authed(s.handleCreateReport))

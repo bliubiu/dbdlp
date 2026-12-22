@@ -83,11 +83,11 @@ func (s *SQLiteStore) LastEventAt(ctx context.Context, actor, action string) (ti
 
 // GetUserByID 按 ID 查控制台用户。
 func (s *SQLiteStore) GetUserByID(ctx context.Context, id string) (port.WebUser, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,username,password_hash,display_name,role,enabled,last_login_at,created_at,updated_at,deleted_at
+	row := s.db.QueryRowContext(ctx, `SELECT id,username,password_hash,display_name,role,enabled,must_change_password,last_login_at,created_at,updated_at,deleted_at
 		FROM web_user WHERE id=? AND deleted_at IS NULL`, id)
 	var u port.WebUser
 	var deleted, ll sql.NullString
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.DisplayName, &u.Role, &u.Enabled, &ll, &u.CreatedAt, &u.UpdatedAt, &deleted); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.DisplayName, &u.Role, &u.Enabled, &u.MustChangePassword, &ll, &u.CreatedAt, &u.UpdatedAt, &deleted); err != nil {
 		return port.WebUser{}, err
 	}
 	u.LastLoginAt = ll.String

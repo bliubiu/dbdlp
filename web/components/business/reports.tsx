@@ -134,7 +134,14 @@ export function ReportTable({
                     {item.taskName ?? item.taskId}
                   </TableCell>
                   <TableCell>
-                    <ReportStatusBadge status={item.status} />
+                    {item.fileMissing ? (
+                      <Badge tone="danger">
+                        <CircleX size={12} aria-hidden="true" />
+                        文件已失效
+                      </Badge>
+                    ) : (
+                      <ReportStatusBadge status={item.status} />
+                    )}
                   </TableCell>
                   <NumericCell className="text-[var(--text-xs)]">{formatBytes(item.fileSize)}</NumericCell>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(item.createdAt)}</TableCell>
@@ -146,6 +153,7 @@ export function ReportTable({
                       <Button
                         variant="secondary"
                         size="sm"
+                        disabled={item.fileMissing}
                         loading={downloadingId === item.id}
                         onClick={() => onDownload(item)}
                       >

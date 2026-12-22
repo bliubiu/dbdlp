@@ -10,7 +10,13 @@ import { create } from 'zustand';
 import { createTask, listTasks, type TaskQuery } from '@/services/tasks';
 import { ApiError } from '@/services/http';
 import { isTerminalStatus } from '@/lib/format';
-import type { ScanTask } from '@/types/api';
+import type { ScanTask, TaskCreateResult } from '@/types/api';
+
+/** 新建任务提交结果：taskId 为单数据源同步执行的详情跳转依据 */
+interface SubmitResult {
+  taskId?: string;
+  message?: string;
+}
 
 interface TaskState {
   items: ScanTask[];
@@ -23,9 +29,10 @@ interface TaskState {
   /** 筛选 */
   status: string;
   dataSourceId: string;
-  /** 新建任务草稿 */
+  /** 新建任务草稿（数据源多选；parallel 为任务并发数，默认 3） */
   draft: {
-    dataSourceId: string;
+    dataSourceIds: string[];
+    parallel: number;
     sampleRows: number;
     batchSize: number;
     concurrency: number;
@@ -38,7 +45,7 @@ interface TaskState {
   setDataSourceId: (dataSourceId: string) => void;
   setPage: (page: number) => void;
   setDraft: (draft: Partial<TaskState['draft']>) => void;
-  submitDraft: () => Promise<string | null>;
+  submitDraft: () => Promise<SubmitResult | null>;
   startPolling: (taskId: string) => void;
   stopPolling: () => void;
 }
@@ -54,7 +61,8 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   status: '',
   dataSourceId: '',
   draft: {
-    dataSourceId: '',
+    dataSourceIds: [],
+    parallel: 3,
     sampleRows: 20,
     batchSize: 200,
     concurrency: 2,
@@ -95,19 +103,26 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   submitDraft: async () => {
     const draft = get().draft;
-    if (!draft.dataSourceId) {
+    if (draft.dataSourceIds.length === 0) {
       return null;
     }
     try {
-      const result = await createTask({
-        dataSourceId: draft.dataSourceId,
+      // 单选走单数据源路径（同步执行、可跳详情）；多选走批量路径（后台并发执行）
+      const single = draft.dataSourceIds.length === 1;
+      const result: TaskCreateResult = await createTask({
+        ...(single
+          ? { dataSourceId: draft.dataSourceIds[0] }
+          : { dataSourceIds: draft.dataSourceIds, parallel: draft.parallel }),
         sampleRows: draft.sampleRows,
         batchSize: draft.batchSize,
         concurrency: draft.concurrency,
         lowPeakWindow: draft.lowPeakWindow || undefined,
       });
       await get().fetchList();
-      return result.taskId;
+      return {
+        taskId: result.taskId,
+        message: result.message ?? (single ? '扫描任务已发起，正在执行' : '批量扫描任务已受理'),
+      };
     } catch (error) {
       const message = error instanceof ApiError ? error.message : '任务发起失败，请稍后重试';
       set({ error: message });

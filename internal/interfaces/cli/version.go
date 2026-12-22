@@ -9,10 +9,10 @@ import (
 )
 
 // Version CalVer 版本号（YYYY.MM.DD.MICRO），与 CHANGELOG 最新条目一致。
-var Version = "2026.12.11.1"
+var Version = "2026.12.22.1"
 
 // Semver 语义化版本标签，随 CalVer 一同发布。
-var Semver = "0.6.1"
+var Semver = "0.7.0"
 
 // Commit 构建提交哈希，构建时注入；未知时显示 unknown。
 var Commit = "unknown"

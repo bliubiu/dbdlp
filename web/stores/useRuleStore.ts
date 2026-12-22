@@ -3,14 +3,21 @@
 /**
  * dbdlp 控制台 · 规则切片（04 文档 §2.5，P11）
  *
- * 职责：规则列表、选中版本、快照列表。持久化：否。
- * 边界：P11 **只读查看**，不提供在线编辑（§2.3、§10 禁止项 10）。
+ * 职责：规则真源（DB）的列表、变更、导入导出与版本快照。
  */
 
 import { create } from 'zustand';
-import { listRules, listRuleSnapshots } from '@/services/system';
+import {
+  createRule,
+  deleteRule,
+  exportRules,
+  importRules,
+  listRules,
+  listRuleSnapshots,
+  updateRule,
+} from '@/services/system';
 import { ApiError } from '@/services/http';
-import type { RuleItem, RuleSnapshot } from '@/types/api';
+import type { RuleItem, RuleSnapshot, RuleWriteInput } from '@/types/api';
 
 interface RuleState {
   rules: RuleItem[];
@@ -21,9 +28,16 @@ interface RuleState {
   selectedId: string | null;
   loading: boolean;
   error: string | null;
+  /** 操作反馈（中文） */
+  notice: string | null;
   fetchRules: (version?: string) => Promise<void>;
   fetchSnapshots: () => Promise<void>;
   setSelected: (id: string | null) => void;
+  saveRule: (input: RuleWriteInput, editing: boolean) => Promise<boolean>;
+  removeRule: (ruleId: string) => Promise<boolean>;
+  importYaml: (content: string) => Promise<boolean>;
+  downloadYaml: () => Promise<void>;
+  clearNotice: () => void;
 }
 
 export const useRuleStore = create<RuleState>((set) => ({
@@ -34,6 +48,7 @@ export const useRuleStore = create<RuleState>((set) => ({
   selectedId: null,
   loading: false,
   error: null,
+  notice: null,
 
   fetchRules: async (version) => {
     set({ loading: true, error: null });
@@ -61,4 +76,72 @@ export const useRuleStore = create<RuleState>((set) => ({
   },
 
   setSelected: (selectedId) => set({ selectedId }),
+
+  saveRule: async (input, editing) => {
+    set({ error: null, notice: null });
+    try {
+      const result = editing
+        ? await updateRule(input.ruleId, input)
+        : await createRule(input);
+      set({ rules: result.rules ?? [], version: result.version ?? '', selectedId: input.ruleId });
+      void useRuleStore.getState().fetchSnapshots();
+      set({ notice: editing ? '规则已调整，新版本对新建任务即时生效' : '规则已新增，新版本对新建任务即时生效' });
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '保存规则失败，请稍后重试';
+      set({ error: message });
+      return false;
+    }
+  },
+
+  removeRule: async (ruleId) => {
+    set({ error: null, notice: null });
+    try {
+      const result = await deleteRule(ruleId);
+      set({ rules: result.rules ?? [], version: result.version ?? '', selectedId: null });
+      void useRuleStore.getState().fetchSnapshots();
+      set({ notice: '规则已删除，新版本对新建任务即时生效' });
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '删除规则失败，请稍后重试';
+      set({ error: message });
+      return false;
+    }
+  },
+
+  importYaml: async (content) => {
+    set({ error: null, notice: null });
+    try {
+      const result = await importRules(content);
+      set({ rules: result.rules ?? [], version: result.version ?? '', selectedId: null });
+      void useRuleStore.getState().fetchSnapshots();
+      set({ notice: '规则物料已导入数据库，新版本对新建任务即时生效' });
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '导入规则物料失败，请稍后重试';
+      set({ error: message });
+      return false;
+    }
+  },
+
+  downloadYaml: async () => {
+    set({ error: null });
+    try {
+      const blob = await exportRules();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'rules.yaml';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      set({ notice: '已导出当前规则物料 rules.yaml' });
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '导出规则物料失败';
+      set({ error: message });
+    }
+  },
+
+  clearNotice: () => set({ notice: null }),
 }));

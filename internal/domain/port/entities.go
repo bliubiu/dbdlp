@@ -45,9 +45,10 @@ const (
 
 // ScanTask 扫描任务。
 type ScanTask struct {
-	ID            string
-	DataSourceID  string
-	Scope         string
+	ID             string
+	DataSourceID   string
+	DataSourceName string
+	Scope          string
 	Status        TaskStatus
 	RuleVersion   string
 	SampleRows    int
@@ -148,7 +149,9 @@ type WebUser struct {
 	DisplayName  string
 	Role         string
 	Enabled      bool
-	LastLoginAt  string
+	// MustChangePassword 标记初始口令必须修改后才能使用控制台。
+	MustChangePassword bool
+	LastLoginAt        string
 	CreatedAt    string
 	UpdatedAt    string
 	DeletedAt    string

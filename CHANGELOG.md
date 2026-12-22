@@ -3,6 +3,44 @@
 > 版本规范：CalVer `YYYY.MMDD.MICRO`（年.月日.迭代号）
 > 说明：2026.11.14 起进入**代码实施**阶段，此前条目为文档体系迭代记录。
 
+## [ 2026.12.22.1 ] - 0.7.0
+
+### ⚠️ Breaking Changes 破坏性变更
+
+- 【规则管理】规则运行期真源由 `rules.yaml` 迁移为数据库 `rule_definition` 表：引擎加载、报告生成、规则版本快照均只读 DB；`configs/rules.yaml` 降级为**导入/导出物料**（非必须文件），`rules_file` 配置键保留兼容但不再参与运行。部署升级后需在控制台「规则管理」执行一次物料导入，将历史自定义规则迁入 DB。
+
+### ✨ New Features 新增功能
+
+- 【账号安全】新环境默认创建 `admin`/`admin` 账号并强制首次改密：`web_user` 新增 `must_change_password`，未改密前业务端点统一 403 拦截；新增 `POST /api/v1/auth/change-password`，改密成功清除标记并注销全部会话；登录/`auth/me` 返回标记，前端新增 `/change-password` 页并在登录后强制跳转。环境变量引导创建的账号不受强制改密约束。
+- 【规则管理】控制台支持规则在线新增/编辑/启停/删除（DB 真源 CRUD）与 YAML 物料导入导出；规则版本 = 规范化内容摘要（词典与字节扫描特征参与），变更对新建任务即时生效；`GET /api/v1/rules/snapshots` 版本快照仅落正则摘要。
+- 【扫描任务】支持一次选择多个数据源发起扫描：`POST /api/v1/tasks` 新增 `dataSourceIds[]` + `parallel`（与 `dataSourceId` 互斥，默认并发 3、上限 8、单次 ≤20 源）；逐源校验存在性与运行互斥，不满足的逐条跳过（中文原因）不阻断其余；批量任务后台并发执行，与 HTTP 请求生命周期解耦（`context.WithoutCancel`）。前端发起弹窗改为数据源多选（全选/已选计数）+「任务并发数」输入。
+- 【部署形态】`go:embed` 单文件部署：前端静态产物内嵌二进制（`web/embed.go`，`all:out`），磁盘 `static_dir` 存在时优先读磁盘（可热更前端）、缺失时自动回退内嵌；新增一键发布脚本 `scripts/build-release.sh`（前端构建 → `CGO_ENABLED=0` 交叉编译 → SHA256）。
+- 【报告中心】报告列表逐条标记产物文件存在性：响应新增 `fileMissing`（`status` 同步 done/failed），失效记录前端显示红色「文件已失效」徽章并禁用下载按钮，消除「列表有记录、下载必失败」的体验断层。
+
+### 🐛 Bug Fixes 问题修复
+
+- 【任务弹窗】修复发起扫描弹窗内数据源下拉无响应：Radix Select/DropdownMenu 浮层 z-index（1000）被弹窗遮罩（1200）盖住，统一提升至 `calc(var(--z-modal)+10)`。
+- 【报告序列化】报告列表原先直接输出 PascalCase 字段（`TaskID`/`FileSize` 等），前端消费 camelCase 导致大小/时间列恒空；改为显式视图结构输出 camelCase 并补充 `status` 字段。
+- 【CLI】修复 `serve` 启动日志打印的静态资源目录与实际不符的误导文案，按磁盘/内嵌模式分别准确提示。
+
+### 📈 Improvements 性能/体验优化
+
+- 【多库定位】品牌文案「达梦敏感数据扫描」统一改为「数据库敏感数据扫描」（侧栏/登录/页面标题等 12 处），方言取值收敛为后端真实注册的 oracle/dameng/mysql/postgres，数据源表单方言改为下拉选择。
+- 【台账可读性】结果台账/任务列表/报告封面的实例标识改用可读数据源名（`ListDataSourceNames` 批量映射，`dataSourceId` 保留主键可追溯），Excel 概览新增「实例名」「数据源ID」两行。
+- 【数据源管理】操作列收敛为三个平铺图标按钮（连接测试/编辑/删除），各自挂悬停提示；连接测试增加 loading 态与「测试中…」徽章、结束后按结果弹 toast（通过含耗时/失败含原因）；资产 IP 明文展示（界面例外，日志/审计/报告内仍按 §14.2 脱敏）。
+
+### 📚 Docs 文档更新
+
+- 同步 README（特性、快速开始）、docs/02（API 契约：批量任务、规则 CRUD、报告 `fileMissing`）、docs/03/05（规则 DB 真源口径）、docs/04（P09 失效标记、实例名口径）、docs/06（`static_dir` 内嵌回退、任务覆盖表）、docs/07（真源验收项）、docs/09（单文件部署形态 §2.3.1、随包清单）。
+
+### 🔧 Dependencies 依赖更新
+
+-
+
+### 🗑 Deprecated 废弃功能
+
+- `dbdlp.toml` 的 `rules_file` 配置键标记为兼容保留项（不再参与运行期规则加载），计划后续版本移除。
+
 ## [ 2026.12.11.1 ] - 0.6.1
 
 ### 🐛 Bug Fixes 问题修复

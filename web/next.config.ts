@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   trailingSlash: true,
   images: { unoptimized: true },
+  // 低内存环境限制静态导出阶段的 worker 数，避免页面数据收集时 OOM
+  experimental: { cpus: 2 },
 };
 
 export default nextConfig;

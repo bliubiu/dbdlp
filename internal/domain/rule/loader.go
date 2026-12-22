@@ -79,7 +79,7 @@ func BuildRules(path string) ([]port.Rule, string, error) {
 		rules = merged
 	}
 
-	version := computeVersion(rules, fileVersion)
+	version := ComputeVersion(rules, fileVersion)
 	for i := range rules {
 		rules[i].Version = version
 	}
@@ -175,20 +175,20 @@ func mergeYAML(base []port.Rule, f yamlFile) ([]port.Rule, error) {
 	return base, nil
 }
 
-// computeVersion 对规则内容做稳定摘要；同内容恒得同版本，支持历史报告复现。
+// ComputeVersion 对规则内容做稳定摘要；同内容恒得同版本，支持历史报告复现。
 // fileVersion 为 rules.yaml 声明的 version（无文件时为空串）。
-func computeVersion(rules []port.Rule, fileVersion string) string {
+func ComputeVersion(rules []port.Rule, fileVersion string) string {
 	type line struct {
-		id, st, rx, vf string
-		en             bool
-		cu             bool
-		th             float64
-		bs             string
+		id, st, rx, vf, dk, dc string
+		en                     bool
+		cu                     bool
+		th                     float64
+		bs                     string
 	}
 	lines := make([]line, 0, len(rules))
 	for _, r := range rules {
 		lines = append(lines, line{
-			r.RuleID, r.SensitiveType, r.Regex, r.Verifier,
+			r.RuleID, r.SensitiveType, r.Regex, r.Verifier, r.DictKind, strings.Join(r.Dictionary, ","),
 			r.Enabled, r.Custom, r.Threshold, bytescanDigest(r.Bytescan),
 		})
 	}
@@ -196,8 +196,8 @@ func computeVersion(rules []port.Rule, fileVersion string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "file_version=%s\n", fileVersion)
 	for _, l := range lines {
-		fmt.Fprintf(h, "%s|%s|%s|%s|%v|%v|%v|%s\n",
-			l.id, l.st, l.rx, l.vf, l.en, l.cu, l.th, l.bs)
+		fmt.Fprintf(h, "%s|%s|%s|%s|%s|%s|%v|%v|%v|%s\n",
+			l.id, l.st, l.rx, l.vf, l.dk, l.dc, l.en, l.cu, l.th, l.bs)
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
@@ -207,4 +207,112 @@ func bytescanDigest(b port.BytescanSpec) string {
 	prefixes := append([]string(nil), b.PrefixBytes...)
 	sort.Strings(prefixes)
 	return fmt.Sprintf("%d-%d-%t-%s", b.MinLen, b.MaxLen, b.DigitsOnly, strings.Join(prefixes, ","))
+}
+
+// Validate 校验规则集：rule_id 唯一、正则可编译、校验器已注册、词典类型合法。
+func Validate(rules []port.Rule) error {
+	seen := map[string]bool{}
+	for _, r := range rules {
+		id := strings.TrimSpace(r.RuleID)
+		if id == "" {
+			return fmt.Errorf("存在 rule_id 为空的规则")
+		}
+		if seen[id] {
+			return fmt.Errorf("规则 rule_id 重复：%s", id)
+		}
+		seen[id] = true
+		if r.Regex != "" {
+			if _, err := regexp.Compile(r.Regex); err != nil {
+				return fmt.Errorf("规则 %s 正则编译失败：%w", id, err)
+			}
+		} else if len(r.Dictionary) == 0 {
+			return fmt.Errorf("规则 %s 既无正则也无词典内容", id)
+		}
+		if v := strings.TrimSpace(r.Verifier); v != "" && GetVerifier(v) == nil {
+			return fmt.Errorf("规则 %s 引用了未注册的校验器 %s", id, v)
+		}
+		if len(r.Dictionary) > 0 {
+			switch r.DictKind {
+			case "person", "company", "address":
+			default:
+				return fmt.Errorf("规则 %s 的 dict_kind 非法：%s（可选 person/company/address）", id, r.DictKind)
+			}
+		}
+	}
+	return nil
+}
+
+// ParseYAMLFile 解析 rules.yaml 物料，返回规则定义与 globals.disabled_rules。
+// 文件仅作为导入/导出物料，不直接参与运行期规则加载。
+func ParseYAMLFile(data []byte) ([]port.Rule, []string, error) {
+	var f yamlFile
+	if err := yaml.Unmarshal(data, &f); err != nil {
+		return nil, nil, fmt.Errorf("规则文件解析失败：%w", err)
+	}
+	if strings.TrimSpace(f.Version) == "" {
+		return nil, nil, fmt.Errorf("规则文件 version 不能为空")
+	}
+	globalThreshold := f.Globals.DefaultThreshold
+	if globalThreshold <= 0 {
+		globalThreshold = defaultThreshold
+	}
+	rules := make([]port.Rule, 0, len(f.Rules))
+	for _, yr := range f.Rules {
+		id := strings.TrimSpace(yr.RuleID)
+		if id == "" {
+			return nil, nil, fmt.Errorf("存在 rule_id 为空的规则")
+		}
+		threshold := yr.Threshold
+		if threshold <= 0 {
+			threshold = globalThreshold
+		}
+		st := strings.TrimSpace(yr.SensitiveType)
+		if st == "" {
+			st = id
+		}
+		rules = append(rules, port.Rule{
+			RuleID:        id,
+			SensitiveType: st,
+			Enabled:       yr.Enabled,
+			Custom:        yr.Custom,
+			Regex:         yr.Regex,
+			Verifier:      strings.TrimSpace(yr.Verifier),
+			Threshold:     threshold,
+			Bytescan: port.BytescanSpec{
+				MinLen:      yr.Bytescan.MinLen,
+				MaxLen:      yr.Bytescan.MaxLen,
+				DigitsOnly:  yr.Bytescan.DigitsOnly,
+				PrefixBytes: yr.Bytescan.PrefixBytes,
+			},
+			Dictionary: yr.Dictionary,
+			DictKind:   strings.TrimSpace(yr.DictKind),
+		})
+	}
+	if err := Validate(rules); err != nil {
+		return nil, nil, err
+	}
+	return rules, f.Globals.DisabledRules, nil
+}
+
+// MarshalYAMLFile 将规则集序列化为 rules.yaml 物料文本。
+func MarshalYAMLFile(rules []port.Rule) ([]byte, error) {
+	f := yamlFile{Version: "1.0.0", Globals: yamlGlobals{DefaultThreshold: defaultThreshold}}
+	for _, r := range rules {
+		f.Rules = append(f.Rules, yamlRule{
+			RuleID:        r.RuleID,
+			SensitiveType: r.SensitiveType,
+			Enabled:       r.Enabled,
+			Custom:        r.Custom,
+			Regex:         r.Regex,
+			Verifier:      r.Verifier,
+			Threshold:     r.Threshold,
+			Dictionary:    r.Dictionary,
+			DictKind:      r.DictKind,
+		})
+		f.Rules[len(f.Rules)-1].Bytescan.MinLen = r.Bytescan.MinLen
+		f.Rules[len(f.Rules)-1].Bytescan.MaxLen = r.Bytescan.MaxLen
+		f.Rules[len(f.Rules)-1].Bytescan.DigitsOnly = r.Bytescan.DigitsOnly
+		f.Rules[len(f.Rules)-1].Bytescan.PrefixBytes = r.Bytescan.PrefixBytes
+	}
+	return yaml.Marshal(f)
 }

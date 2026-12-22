@@ -9,20 +9,23 @@
  */
 
 import { create } from 'zustand';
-import { fetchCurrentUser, login as loginRequest, logout as logoutRequest } from '@/services/auth';
+import { changePassword as changePasswordRequest, fetchCurrentUser, login as loginRequest, logout as logoutRequest } from '@/services/auth';
 import { ApiError, clearToken, setToken, setUnauthorizedHandler } from '@/services/http';
 
 interface AuthState {
   token: string | null;
   expiresAt: string | null;
   displayName: string | null;
-  /** 登录中 */
+  /** 初始口令未修改，必须先改密 */
+  mustChangePassword: boolean;
+  /** 登录/改密中 */
   pending: boolean;
   /** 中文错误信息（登录失败 / 会话失效） */
   error: string | null;
   /** 已确认服务端会话有效 */
   checked: boolean;
   login: (username: string, password: string) => Promise<boolean>;
+  changePassword: (oldPassword: string, newPassword: string) => Promise<boolean>;
   logout: () => Promise<void>;
   /** 校验当前登录态（进入受保护页时调用） */
   checkSession: () => Promise<boolean>;
@@ -35,6 +38,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   expiresAt: null,
   displayName: null,
+  mustChangePassword: false,
   pending: false,
   error: null,
   checked: false,
@@ -48,6 +52,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         token: result.token,
         expiresAt: result.expiresAt,
         displayName: result.displayName,
+        mustChangePassword: result.mustChangePassword,
         pending: false,
         error: null,
         checked: true,
@@ -57,7 +62,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // 只回显后端中文 message，不改写为英文、不暴露堆栈
       const message =
         error instanceof ApiError ? error.message : '登录失败，请稍后重试';
-      set({ pending: false, error: message, token: null, expiresAt: null });
+      set({ pending: false, error: message, token: null, expiresAt: null, mustChangePassword: false });
+      return false;
+    }
+  },
+
+  changePassword: async (oldPassword, newPassword) => {
+    set({ pending: true, error: null });
+    try {
+      await changePasswordRequest({ oldPassword, newPassword });
+      // 服务端已注销全部会话，本地同步清理，强制用新口令重新登录
+      clearToken();
+      set({
+        token: null,
+        expiresAt: null,
+        displayName: null,
+        mustChangePassword: false,
+        pending: false,
+        error: null,
+        checked: true,
+      });
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : '修改密码失败，请稍后重试';
+      set({ pending: false, error: message });
       return false;
     }
   },
@@ -69,7 +97,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       /* 登出请求失败也清理本地会话，避免残留态 */
     }
     clearToken();
-    set({ token: null, expiresAt: null, displayName: null, error: null, checked: true });
+    set({ token: null, expiresAt: null, displayName: null, mustChangePassword: false, error: null, checked: true });
   },
 
   checkSession: async () => {
@@ -85,7 +113,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     try {
       const user = await fetchCurrentUser();
-      set({ displayName: user.username, checked: true, error: null });
+      set({
+        displayName: user.username,
+        mustChangePassword: user.mustChangePassword,
+        checked: true,
+        error: null,
+      });
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.isUnauthorized) {
@@ -104,6 +137,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       token: null,
       expiresAt: null,
       displayName: null,
+      mustChangePassword: false,
       checked: true,
       error: message ?? '登录状态已失效，请重新登录',
     });

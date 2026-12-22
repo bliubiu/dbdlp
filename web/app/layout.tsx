@@ -3,9 +3,10 @@ import './globals.css';
 import { ToastContainer } from '@/components/shell/ToastContainer';
 import { DensityProvider } from '@/components/shell/DensityProvider';
 import { CommandPalette } from '@/components/shell/CommandPalette';
+import { TooltipProvider } from '@/components/ui/overlays';
 
 export const metadata: Metadata = {
-  title: '达梦敏感数据扫描发现平台',
+  title: '数据库敏感数据扫描发现平台',
   description: '资产数据源管理、扫描任务、字段台账与报告中心',
 };
 
@@ -21,7 +22,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-CN" data-theme="light" data-density="default" suppressHydrationWarning>
       <body className="min-h-screen bg-[var(--bg)] text-[var(--fg)] antialiased">
         <DensityProvider>
-          {children}
+          <TooltipProvider delayDuration={300} skipDelayDuration={200}>
+            {children}
+          </TooltipProvider>
           <ToastContainer />
           <CommandPalette />
         </DensityProvider>

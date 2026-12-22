@@ -152,7 +152,20 @@ func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
 	writeData(w, results)
 }
 
-// handleListReports 报告列表。
+// reportArtifactView 报告列表视图：camelCase 字段 + 文件存在性标记。
+type reportArtifactView struct {
+	ID          string `json:"id"`
+	TaskID      string `json:"taskId"`
+	Format      string `json:"format"`
+	FilePath    string `json:"filePath"`
+	FileSize    int64  `json:"fileSize"`
+	GeneratedBy string `json:"generatedBy"`
+	CreatedAt   string `json:"createdAt"`
+	Status      string `json:"status"`
+	FileMissing bool   `json:"fileMissing"`
+}
+
+// handleListReports 报告列表：逐条检测产物文件是否存在，失效记录标记 fileMissing。
 func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
 	page, limit, err := parsePageLimit(r)
 	if err != nil {
@@ -165,7 +178,21 @@ func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errInternal("查询报告列表失败"))
 		return
 	}
-	writeData(w, pageDataOf(res.Items, res.Total, res.Page, res.Limit, res.HasMore))
+	views := make([]reportArtifactView, 0, len(res.Items))
+	for _, item := range res.Items {
+		view := reportArtifactView{
+			ID: item.ID, TaskID: item.TaskID, Format: item.Format,
+			FilePath: item.FilePath, FileSize: item.FileSize,
+			GeneratedBy: item.GeneratedBy, CreatedAt: item.CreatedAt,
+			Status: "done",
+		}
+		if info, serr := os.Stat(item.FilePath); serr != nil || info.IsDir() {
+			view.FileMissing = true
+			view.Status = "failed"
+		}
+		views = append(views, view)
+	}
+	writeData(w, pageDataOf(views, res.Total, res.Page, res.Limit, res.HasMore))
 }
 
 // handleDownloadReport 下载报告文件（记审计）。

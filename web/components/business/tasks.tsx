@@ -32,6 +32,7 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skele
 import { Button } from '@/components/ui/button';
 import { Input, Field } from '@/components/ui/input';
 import {
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -338,7 +339,7 @@ export function TaskTable({
 
 /* -------------------------------------------------------------- *NewTaskDialog */
 
-/** 发起扫描任务弹窗：参数缺省取后端配置 */
+/** 发起扫描任务弹窗：数据源多选（后台并发执行，默认并发数 3）；参数缺省取后端配置 */
 export function NewTaskDialog({
   open,
   onOpenChange,
@@ -353,7 +354,8 @@ export function NewTaskDialog({
   onOpenChange: (open: boolean) => void;
   datasources: DataSource[];
   draft: {
-    dataSourceId: string;
+    dataSourceIds: string[];
+    parallel: number;
     sampleRows: number;
     batchSize: number;
     concurrency: number;
@@ -362,7 +364,8 @@ export function NewTaskDialog({
   pending: boolean;
   error: string | null;
   onDraftChange: (draft: Partial<{
-    dataSourceId: string;
+    dataSourceIds: string[];
+    parallel: number;
     sampleRows: number;
     batchSize: number;
     concurrency: number;
@@ -372,9 +375,20 @@ export function NewTaskDialog({
 }) {
   const [formError, setFormError] = React.useState<string | null>(null);
 
+  const toggleDataSource = (id: string) => {
+    const next = draft.dataSourceIds.includes(id)
+      ? draft.dataSourceIds.filter((item) => item !== id)
+      : [...draft.dataSourceIds, id];
+    onDraftChange({ dataSourceIds: next });
+  };
+
   const handleSubmit = () => {
-    if (!draft.dataSourceId) {
+    if (draft.dataSourceIds.length === 0) {
       setFormError('请选择要扫描的数据源');
+      return;
+    }
+    if (draft.parallel < 1 || draft.parallel > 8) {
+      setFormError('任务并发数必须为 1 到 8 之间的整数');
       return;
     }
     if (draft.sampleRows < 1 || draft.sampleRows > 1000) {
@@ -391,7 +405,7 @@ export function NewTaskDialog({
         <DialogHeader>
           <DialogTitle>发起扫描任务</DialogTitle>
           <DialogDescription>
-            扫描按只读账号采样识别敏感字段；参数缺省取服务端配置，可按需覆盖。
+            扫描按只读账号采样识别敏感字段；可勾选多个数据源批量执行，参数缺省取服务端配置。
           </DialogDescription>
         </DialogHeader>
 
@@ -400,24 +414,55 @@ export function NewTaskDialog({
             label="数据源"
             htmlFor="new-task-datasource"
             required
-            error={formError && !draft.dataSourceId ? formError : undefined}
-            hint="仅列出连接测试通过的数据源"
+            error={formError && draft.dataSourceIds.length === 0 ? formError : undefined}
+            hint="可勾选多个；同一数据源同时仅允许一个运行中任务，已受理任务按并发数依次执行"
           >
-            <Select
-              value={draft.dataSourceId}
-              onValueChange={(value) => onDraftChange({ dataSourceId: value })}
-            >
-              <SelectTrigger id="new-task-datasource">
-                <SelectValue placeholder="选择数据源" />
-              </SelectTrigger>
-              <SelectContent>
-                {datasources.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="max-h-[176px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] p-[var(--space-2)]">
+              {datasources.length === 0 ? (
+                <p className="py-[var(--space-2)] text-[var(--text-sm)] text-[var(--muted)]">
+                  暂无数据源，请先在「数据源管理」创建
+                </p>
+              ) : (
+                <div className="flex flex-col gap-[var(--space-1)]">
+                  {datasources.map((item) => (
+                    <label
+                      key={item.id}
+                      className="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-1)] py-[var(--space-1)]"
+                    >
+                      <Checkbox
+                        checked={draft.dataSourceIds.includes(item.id)}
+                        onCheckedChange={() => toggleDataSource(item.id)}
+                        aria-label={`选择数据源 ${item.name}`}
+                      />
+                      <span className="font-[var(--font-mono)] text-[var(--text-sm)] text-[var(--fg)]">
+                        {item.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="mt-[var(--space-1)] flex items-center justify-between">
+              <span className="text-[var(--text-xs)] text-[var(--muted)]">
+                已选 {draft.dataSourceIds.length} 个数据源
+              </span>
+              <button
+                type="button"
+                className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2"
+                onClick={() =>
+                  onDraftChange({
+                    dataSourceIds:
+                      draft.dataSourceIds.length === datasources.length
+                        ? []
+                        : datasources.map((item) => item.id),
+                  })
+                }
+              >
+                {draft.dataSourceIds.length === datasources.length && datasources.length > 0
+                  ? '取消全选'
+                  : '全选'}
+              </button>
+            </div>
           </Field>
 
           <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
@@ -449,7 +494,21 @@ export function NewTaskDialog({
           </div>
 
           <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
-            <Field label="并发度" htmlFor="new-task-concurrency" hint="并发扫描的表数">
+            <Field
+              label="任务并发数"
+              htmlFor="new-task-parallel"
+              hint="同时执行的扫描任务数，1~8；默认 3（多选数据源时生效）"
+            >
+              <Input
+                id="new-task-parallel"
+                type="number"
+                min={1}
+                max={8}
+                value={draft.parallel}
+                onChange={(e) => onDraftChange({ parallel: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label="表并发度" htmlFor="new-task-concurrency" hint="单任务内并发扫描的表数">
               <Input
                 id="new-task-concurrency"
                 type="number"
@@ -458,6 +517,9 @@ export function NewTaskDialog({
                 onChange={(e) => onDraftChange({ concurrency: Number(e.target.value) })}
               />
             </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
             <Field label="低峰窗口" htmlFor="new-task-window" hint="留空表示不限时段">
               <Input
                 id="new-task-window"

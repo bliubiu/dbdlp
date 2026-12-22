@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	apprule "dbdlp/internal/application/rule"
+	"dbdlp/internal/domain/port"
 )
 
 // 本文件覆盖统一响应格式、认证拒绝路径、凭据占位串、分页结构与错误码映射。
@@ -112,9 +115,9 @@ func TestPasswordPlaceholder(t *testing.T) {
 	if p, _ := item["password"].(string); p != passwordPlaceholder {
 		t.Fatalf("列表口令期望 %s，实际 %s", passwordPlaceholder, p)
 	}
-	// 主机按 IPv4 规则脱敏
-	if h, _ := item["host"].(string); h != "*.*.10.3" {
-		t.Fatalf("主机脱敏期望 *.*.10.3，实际 %s", h)
+	// 主机明文回显（2026-12-22 口径：数据源资产 IP 界面不脱敏）
+	if h, _ := item["host"].(string); h != "192.168.10.3" {
+		t.Fatalf("主机明文回显期望 192.168.10.3，实际 %s", h)
 	}
 	// 连接串一律不回显
 	if dsn, ok := item["dsn"].(string); ok && dsn != "" {
@@ -213,7 +216,7 @@ func TestRoleNotAllowedReturnsForbidden(t *testing.T) {
 // 该用例覆盖「引导建号 → 登录 → 访问受保护端点」的真实串联路径。
 func TestLoginWithBootstrappedAdmin(t *testing.T) {
 	env := newTestEnv(t)
-	created, err := env.store.EnsureAdminUser(context.Background(), "opsadmin", "Boot@12345", "运维管理员")
+	created, err := env.store.EnsureAdminUser(context.Background(), "opsadmin", "Boot@12345", "运维管理员", false)
 	if err != nil {
 		t.Fatalf("引导创建管理员账号失败：%v", err)
 	}
@@ -245,7 +248,7 @@ func TestLoginWithBootstrappedAdmin(t *testing.T) {
 		t.Fatalf("当前登录态用户名期望 opsadmin，实际 %v", meData["username"])
 	}
 	// 重复引导不覆盖口令：口令应仍为原值
-	created2, err := env.store.EnsureAdminUser(context.Background(), "opsadmin", "Other@98765", "运维管理员")
+	created2, err := env.store.EnsureAdminUser(context.Background(), "opsadmin", "Other@98765", "运维管理员", false)
 	if err != nil {
 		t.Fatalf("重复引导失败：%v", err)
 	}
@@ -284,5 +287,132 @@ func TestLoginFailureLockout(t *testing.T) {
 	}
 	if !strings.Contains(resp.Message, "锁定") {
 		t.Fatalf("锁定期间期望提示锁定，实际 %s", resp.Message)
+	}
+}
+
+func TestViewInstanceName(t *testing.T) {
+	names := map[string]string{"ds-1": "ORA-PROD"}
+	task := newTaskView(port.ScanTask{ID: "t-1", DataSourceID: "ds-1"}, names)
+	if task.InstanceID != "ORA-PROD" || task.DataSourceName != "ORA-PROD" || task.DataSourceID != "ds-1" {
+		t.Fatalf("任务实例名映射错误：%+v", task)
+	}
+	found := newFindingView(port.ColumnFinding{ID: "f-1", DataSourceID: "ds-1"}, names)
+	if found.InstanceID != "ORA-PROD" || found.DataSourceName != "ORA-PROD" || found.DataSourceID != "ds-1" {
+		t.Fatalf("台账实例名映射错误：%+v", found)
+	}
+	// 数据源已删除或映射缺失时回退到数据源 ID
+	fallback := newFindingView(port.ColumnFinding{ID: "f-2", DataSourceID: "ds-deleted"}, names)
+	if fallback.InstanceID != "ds-deleted" {
+		t.Fatalf("缺失映射应回退数据源 ID，实际 %s", fallback.InstanceID)
+	}
+}
+
+func TestInstanceNameEndpoints(t *testing.T) {
+	env := newTestEnv(t)
+	_, body := doRequest(t, env.handler, http.MethodPost, "/api/v1/auth/login", "",
+		map[string]string{"username": "admin", "password": testAdminPassword})
+	loginData, _ := decodeResp(t, body).Data.(map[string]any)
+	token, _ := loginData["token"].(string)
+	if token == "" {
+		t.Fatal("登录未返回令牌")
+	}
+
+	now := port.NowText()
+	_, err := env.store.DB().Exec(`INSERT INTO data_source
+		(id,name,dialect,host_enc,port,username,password_enc,created_at,updated_at)
+		VALUES ('ds-1','ORA-PROD','oracle','ENC(x)',1521,'system','ENC(y)',?,?)`, now, now)
+	if err != nil {
+		t.Fatalf("插入测试数据源失败：%v", err)
+	}
+	_, err = env.store.DB().Exec(`INSERT INTO scan_task
+		(id,data_source_id,status,rule_version,low_peak_window,triggered_by,created_at,updated_at)
+		VALUES ('t-1','ds-1','done','v1','','admin',?,?)`, now, now)
+	if err != nil {
+		t.Fatalf("插入测试任务失败：%v", err)
+	}
+	_, err = env.store.DB().Exec(`INSERT INTO finding_column
+		(id,task_id,column_meta_id,data_source_id,schema_name,table_name,column_name,data_type,column_comment,sensitive_types,confidence,storage_form,risk_level,sample_masked,created_at,updated_at)
+		VALUES ('f-1','t-1','cm-1','ds-1','HR','T_USER','ID_CARD','VARCHAR2','','ID_CARD','high','plain','high','',?,?)`, now, now)
+	if err != nil {
+		t.Fatalf("插入测试台账失败：%v", err)
+	}
+
+	for _, path := range []string{"/api/v1/findings", "/api/v1/tasks"} {
+		res, respBody := doRequest(t, env.handler, http.MethodGet, path, token, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("%s 期望 HTTP 200，实际 %d（%s）", path, res.StatusCode, string(respBody))
+		}
+		data, _ := decodeResp(t, respBody).Data.(map[string]any)
+		items, _ := data["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s 期望 1 条记录，实际 %d", path, len(items))
+		}
+		item := items[0].(map[string]any)
+		if item["instanceId"] != "ORA-PROD" || item["dataSourceName"] != "ORA-PROD" || item["dataSourceId"] != "ds-1" {
+			t.Fatalf("%s 实例名映射错误：%v", path, item)
+		}
+	}
+}
+
+func TestRuleTrueSourceEndpoints(t *testing.T) {
+	env := newTestEnv(t)
+	svc := apprule.NewService(env.store)
+	if err := svc.Seed(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	env.server.ruleSvc = svc
+	env.server.rulesLoader = func() ([]port.Rule, string, error) { return svc.Load(context.Background()) }
+	_, body := doRequest(t, env.handler, http.MethodPost, "/api/v1/auth/login", "",
+		map[string]string{"username": "admin", "password": testAdminPassword})
+	loginData, _ := decodeResp(t, body).Data.(map[string]any)
+	token, _ := loginData["token"].(string)
+
+	res, body := doRequest(t, env.handler, http.MethodGet, "/api/v1/rules", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("读取规则清单失败：%d %s", res.StatusCode, string(body))
+	}
+	initial := decodeResp(t, body).Data.(map[string]any)
+	v0 := initial["version"].(string)
+	initialRules := initial["rules"].([]any)
+	if len(initialRules) == 0 {
+		t.Fatal("内置规则应非空")
+	}
+
+	custom := map[string]any{
+		"ruleId": "CUSTOM-EMP-NO", "sensitiveType": "EMPLOYEE_NO", "enabled": true,
+		"regex": `^EMP[0-9]{8}$`, "threshold": 0.8,
+	}
+	res, body = doRequest(t, env.handler, http.MethodPost, "/api/v1/rules", token, custom)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("新增规则失败：%d %s", res.StatusCode, string(body))
+	}
+	created := decodeResp(t, body).Data.(map[string]any)
+	v1 := created["version"].(string)
+	if v1 == v0 {
+		t.Fatalf("新增规则后版本应变化：%s", v1)
+	}
+
+	// 导出物料并重新导入，版本应保持一致
+	res, exportBody := doRequest(t, env.handler, http.MethodGet, "/api/v1/rules/export", token, nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(exportBody), "CUSTOM-EMP-NO") {
+		t.Fatalf("导出物料失败：%d %s", res.StatusCode, string(exportBody))
+	}
+	res, body = doRequest(t, env.handler, http.MethodPost, "/api/v1/rules/import", token,
+		map[string]string{"content": string(exportBody)})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("导入物料失败：%d %s", res.StatusCode, string(body))
+	}
+	imported := decodeResp(t, body).Data.(map[string]any)
+	if imported["version"] != v1 {
+		t.Fatalf("导入等价物料版本应不变：%s vs %s", imported["version"], v1)
+	}
+
+	res, body = doRequest(t, env.handler, http.MethodDelete, "/api/v1/rules/CUSTOM-EMP-NO", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("删除自定义规则失败：%d %s", res.StatusCode, string(body))
+	}
+	deleted := decodeResp(t, body).Data.(map[string]any)
+	if deleted["version"] != v0 {
+		t.Fatalf("删除后版本应还原：%s vs %s", deleted["version"], v0)
 	}
 }

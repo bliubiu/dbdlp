@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * dbdlp 控制台 · 基础组件：Dialog / Tabs / DropdownMenu / Checkbox / Select
+ * dbdlp 控制台 · 基础组件：Dialog / Tabs / DropdownMenu / Checkbox / Select / Tooltip
  *
  * 按 shadcn/ui registry 标准用法接入 Radix primitives。
  * 弹层使用 --elev-overlay（不叠加 1px 实线边框，符合 §5.3 红线）。
@@ -13,6 +13,7 @@ import * as TabsPrimitive from '@radix-ui/react-tabs';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import * as SelectPrimitive from '@radix-ui/react-select';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -146,7 +147,7 @@ export const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'z-[var(--z-dropdown)] min-w-[180px] overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface)] p-[var(--space-1)] shadow-[var(--elev-overlay)] focus-visible:outline-none',
+        'z-[calc(var(--z-modal)+10)] min-w-[180px] overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface)] p-[var(--space-1)] shadow-[var(--elev-overlay)] focus-visible:outline-none',
         className,
       )}
       {...props}
@@ -276,7 +277,7 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'z-[var(--z-dropdown)] max-h-[320px] min-w-[160px] overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface)] shadow-[var(--elev-overlay)]',
+        'z-[calc(var(--z-modal)+10)] max-h-[320px] min-w-[160px] overflow-hidden rounded-[var(--radius-md)] bg-[var(--surface)] shadow-[var(--elev-overlay)]',
         className,
       )}
       {...props}
@@ -309,3 +310,34 @@ export const SelectItem = React.forwardRef<
   </SelectPrimitive.Item>
 ));
 SelectItem.displayName = SelectPrimitive.Item.displayName;
+
+/* --------------------------------------------------------------- Tooltip */
+
+export const TooltipProvider = TooltipPrimitive.Provider;
+
+/** 悬停提示：内容须为简短中文说明（§8 无障碍），z 高于弹窗遮罩以便弹窗内可用。 */
+export function HintTooltip({
+  content,
+  children,
+  side = 'top',
+}: {
+  content: string;
+  children: React.ReactNode;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+}) {
+  return (
+    <TooltipPrimitive.Root>
+      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Content
+          side={side}
+          sideOffset={6}
+          className="z-[calc(var(--z-modal)+10)] max-w-[260px] rounded-[var(--radius-sm)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-xs)] text-[var(--fg)] shadow-[var(--elev-overlay)]"
+        >
+          {content}
+        </TooltipPrimitive.Content>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
+  );
+}
+

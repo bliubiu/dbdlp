@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { FindingDetailPage } from './FindingDetailPage';
 
 export const metadata: Metadata = {
-  title: '字段明细与复核 · 达梦敏感数据扫描发现平台',
+  title: '字段明细与复核 · 数据库敏感数据扫描发现平台',
 };
 
 /**

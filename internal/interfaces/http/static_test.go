@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"dbdlp/internal/domain/port"
 )
@@ -147,4 +149,102 @@ func TestStaticPathTraversalBlocked(t *testing.T) {
 		t.Fatal("safeStaticPath 未阻断越界路径")
 	}
 	_ = port.NowText
+}
+
+// newEmbeddedEnv 构造内嵌静态资源测试环境（磁盘 static_dir 指向不存在目录，模拟单文件部署）。
+func newEmbeddedEnv(t *testing.T, embedded fs.FS) *testEnv {
+	t.Helper()
+	env := newTestEnv(t)
+	srv, err := newServer(Deps{
+		Store:         env.store,
+		Cipher:        env.cipher,
+		SessionTTLMin: 60,
+		StaticDir:     filepath.Join(t.TempDir(), "not-exist"),
+		EmbeddedFS:    embedded,
+		ConfigEcho:    ConfigEcho{LogLevel: "INFO"},
+	})
+	if err != nil {
+		t.Fatalf("构造 API 处理器失败：%v", err)
+	}
+	env.handler = srv.routes()
+	env.server = srv
+	return env
+}
+
+// TestStaticEmbeddedFallback 校验磁盘目录缺失时回退内嵌资源：首页、资源、目录页与 SPA 回落。
+func TestStaticEmbeddedFallback(t *testing.T) {
+	embedded := fstest.MapFS{
+		"index.html":               &fstest.MapFile{Data: []byte("<html>内嵌首页</html>")},
+		"asset.txt":                &fstest.MapFile{Data: []byte("内嵌资源")},
+		"login/index.html":         &fstest.MapFile{Data: []byte("<html>内嵌登录页</html>")},
+		"_next/static/chunk.js":    &fstest.MapFile{Data: []byte("console.log(1)")},
+	}
+	env := newEmbeddedEnv(t, embedded)
+
+	// 首页
+	res, body := doRequest(t, env.handler, http.MethodGet, "/", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "内嵌首页") {
+		t.Fatalf("内嵌首页期望 200 且内容匹配，实际 %d：%s", res.StatusCode, string(body))
+	}
+
+	// 普通资源文件
+	res, body = doRequest(t, env.handler, http.MethodGet, "/asset.txt", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "内嵌资源") {
+		t.Fatalf("内嵌资源期望 200 且内容匹配，实际 %d：%s", res.StatusCode, string(body))
+	}
+
+	// 下划线开头的 _next 目录（Next.js 产物）须可访问
+	res, body = doRequest(t, env.handler, http.MethodGet, "/_next/static/chunk.js", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "console.log(1)") {
+		t.Fatalf("内嵌 _next 资源期望 200，实际 %d：%s", res.StatusCode, string(body))
+	}
+
+	// 目录页：/login/ 命中 login/index.html
+	res, body = doRequest(t, env.handler, http.MethodGet, "/login/", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "内嵌登录页") {
+		t.Fatalf("内嵌目录页期望 200，实际 %d：%s", res.StatusCode, string(body))
+	}
+
+	// SPA 回落：未知路径返回内嵌首页
+	res, body = doRequest(t, env.handler, http.MethodGet, "/datasources/import", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "内嵌首页") {
+		t.Fatalf("内嵌 SPA 回落期望 200 且返回首页，实际 %d：%s", res.StatusCode, string(body))
+	}
+
+	// 非只读方法拒绝
+	res, _ = doRequest(t, env.handler, http.MethodPost, "/asset.txt", "", nil)
+	if res.StatusCode != http.StatusNotFound {
+		t.Fatalf("内嵌静态资源 POST 期望 404，实际 %d", res.StatusCode)
+	}
+
+	// API 仍可用
+	token := env.login(t)
+	res, _ = doRequest(t, env.handler, http.MethodGet, "/api/v1/config", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("内嵌模式下 API 期望 HTTP 200，实际 %d", res.StatusCode)
+	}
+}
+
+// TestStaticDiskPriorityOverEmbedded 校验磁盘目录与内嵌资源并存时磁盘优先。
+func TestStaticDiskPriorityOverEmbedded(t *testing.T) {
+	embedded := fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<html>内嵌首页</html>")},
+	}
+	env := newEmbeddedEnv(t, embedded)
+	// 指向真实磁盘目录（含不同内容），SetStaticDir 覆盖后应以磁盘为准
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>磁盘首页</html>"), 0o600); err != nil {
+		t.Fatalf("写入首页失败：%v", err)
+	}
+	env.server.SetStaticDir(dir)
+	res, body := doRequest(t, env.handler, http.MethodGet, "/", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "磁盘首页") {
+		t.Fatalf("磁盘优先期望返回磁盘首页，实际 %d：%s", res.StatusCode, string(body))
+	}
+	// 切回不存在的目录后应回落内嵌资源
+	env.server.SetStaticDir(filepath.Join(t.TempDir(), "not-exist"))
+	res, body = doRequest(t, env.handler, http.MethodGet, "/", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "内嵌首页") {
+		t.Fatalf("磁盘目录缺失时期望回落内嵌首页，实际 %d：%s", res.StatusCode, string(body))
+	}
 }

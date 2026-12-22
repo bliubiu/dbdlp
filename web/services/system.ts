@@ -13,6 +13,7 @@ import type {
   ReportGenerateResult,
   RuleListResult,
   RuleSnapshot,
+  RuleWriteInput,
 } from '@/types/api';
 
 /* ---------------------------------------------------------------- 报告 */
@@ -55,6 +56,34 @@ export function listRuleSnapshots(
   signal?: AbortSignal,
 ): Promise<PageData<RuleSnapshot>> {
   return requestPage<RuleSnapshot>('/rules/snapshots', query, signal);
+}
+
+/** 新增自定义规则 */
+export function createRule(input: RuleWriteInput): Promise<RuleListResult> {
+  return request<RuleListResult>('/rules', { method: 'POST', body: input });
+}
+
+/** 调整已有规则（启停、正则、阈值等） */
+export function updateRule(ruleId: string, input: RuleWriteInput): Promise<RuleListResult> {
+  return request<RuleListResult>(`/rules/${encodeURIComponent(ruleId)}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+/** 删除自定义规则 */
+export function deleteRule(ruleId: string): Promise<RuleListResult> {
+  return request<RuleListResult>(`/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' });
+}
+
+/** 导入 rules.yaml 物料到数据库真源 */
+export function importRules(content: string): Promise<RuleListResult> {
+  return request<RuleListResult>('/rules/import', { method: 'POST', body: { content } });
+}
+
+/** 从数据库真源导出 rules.yaml 物料 */
+export function exportRules(): Promise<Blob> {
+  return request<Blob>('/rules/export', { method: 'GET', raw: true });
 }
 
 /* ---------------------------------------------------------------- 概览 */

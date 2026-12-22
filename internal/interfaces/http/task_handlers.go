@@ -13,8 +13,12 @@ import (
 // 本文件实现扫描任务端点：列表、创建、详情、进度、暂停、恢复、重试。
 
 // createTaskRequest 新建扫描任务请求体。
+// dataSourceId：单数据源（同步执行，返回 taskId）；
+// dataSourceIds：多数据源（后台并发执行，默认并发数 3，返回受理/跳过明细），二者互斥。
 type createTaskRequest struct {
 	DataSourceID  string          `json:"dataSourceId"`
+	DataSourceIDs []string        `json:"dataSourceIds"`
+	Parallel      int             `json:"parallel"`
 	Scope         *port.ScanScope `json:"scope"`
 	SampleRows    int             `json:"sampleRows"`
 	BatchSize     int             `json:"batchSize"`
@@ -40,7 +44,7 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errInternal("查询任务列表失败"))
 		return
 	}
-	writeData(w, pageDataOf(newTaskViews(res.Items), res.Total, res.Page, res.Limit, res.HasMore))
+	writeData(w, pageDataOf(newTaskViews(res.Items, s.dataSourceNames(r.Context())), res.Total, res.Page, res.Limit, res.HasMore))
 }
 
 // handleCreateTask 新建扫描任务：同一数据源存在运行中任务时拒绝（3001）。
@@ -54,15 +58,6 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	dsID := strings.TrimSpace(req.DataSourceID)
-	if dsID == "" {
-		writeAPIError(w, errInvalid("数据源标识不能为空"))
-		return
-	}
-	if _, err := s.store.GetDataSource(r.Context(), dsID); err != nil {
-		writeAPIError(w, errNotFound("指定的数据源不存在或已删除"))
-		return
-	}
 	if req.SampleRows != 0 && (req.SampleRows < 1 || req.SampleRows > 1000) {
 		writeAPIError(w, errInvalid("采样行数必须为 1 到 1000 之间的整数"))
 		return
@@ -73,6 +68,23 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Concurrency != 0 && (req.Concurrency < 1 || req.Concurrency > 4) {
 		writeAPIError(w, errInvalid("并发度必须为 1 到 4 之间的整数"))
+		return
+	}
+	if len(req.DataSourceIDs) > 0 {
+		if strings.TrimSpace(req.DataSourceID) != "" {
+			writeAPIError(w, errInvalid("dataSourceId 与 dataSourceIds 不能同时提供"))
+			return
+		}
+		s.createBatchTasks(w, r, &req)
+		return
+	}
+	dsID := strings.TrimSpace(req.DataSourceID)
+	if dsID == "" {
+		writeAPIError(w, errInvalid("数据源标识不能为空"))
+		return
+	}
+	if _, err := s.store.GetDataSource(r.Context(), dsID); err != nil {
+		writeAPIError(w, errNotFound("指定的数据源不存在或已删除"))
 		return
 	}
 	running, cerr := s.store.CountRunningTasksBySource(r.Context(), dsID)
@@ -108,6 +120,92 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 	writeData(w, map[string]any{"taskId": taskID})
 }
 
+// batchSkip 批量发起时单个数据源的跳过明细。
+type batchSkip struct {
+	DataSourceID string `json:"dataSourceId"`
+	Reason       string `json:"reason"`
+}
+
+// maxBatchDataSources 单次批量发起的数据源数量上限。
+const maxBatchDataSources = 20
+
+// maxBatchParallel 批量并发数上限。
+const maxBatchParallel = 8
+
+// createBatchTasks 批量发起扫描：逐个校验存在性与运行互斥，受理项后台并发执行（默认并发数 3）。
+// 校验不通过的项逐条给出中文原因，不阻断其余数据源。
+func (s *Server) createBatchTasks(w http.ResponseWriter, r *http.Request, req *createTaskRequest) {
+	seen := make(map[string]bool, len(req.DataSourceIDs))
+	var ids []string
+	for _, raw := range req.DataSourceIDs {
+		id := strings.TrimSpace(raw)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		writeAPIError(w, errInvalid("数据源标识不能为空"))
+		return
+	}
+	if len(ids) > maxBatchDataSources {
+		writeAPIError(w, errInvalid(fmt.Sprintf("单次批量发起最多支持 %d 个数据源", maxBatchDataSources)))
+		return
+	}
+	parallel := req.Parallel
+	if parallel == 0 {
+		parallel = scan.DefaultBatchParallel
+	}
+	if parallel < 1 || parallel > maxBatchParallel {
+		writeAPIError(w, errInvalid(fmt.Sprintf("任务并发数必须为 1 到 %d 之间的整数", maxBatchParallel)))
+		return
+	}
+	actor := currentUser(r.Context()).Username
+	var runnable []string
+	var skipped []batchSkip
+	for _, id := range ids {
+		if _, err := s.store.GetDataSource(r.Context(), id); err != nil {
+			skipped = append(skipped, batchSkip{DataSourceID: id, Reason: "数据源不存在或已删除"})
+			continue
+		}
+		running, cerr := s.store.CountRunningTasksBySource(r.Context(), id)
+		if cerr != nil {
+			writeAPIError(w, errInternal("校验运行中任务失败"))
+			return
+		}
+		if running > 0 {
+			s.audit(r.Context(), actor, actionTaskStart, "scan_task", id,
+				"批量发起被拒绝：该数据源存在运行中的任务", auditResultFailed, "", clientIP(r))
+			skipped = append(skipped, batchSkip{DataSourceID: id, Reason: "该数据源已有运行中的任务，不能重复启动"})
+			continue
+		}
+		runnable = append(runnable, id)
+	}
+	// 受理项后台并发执行：任务创建与执行不阻塞本次响应。
+	s.scanSvc.RunBatch(r.Context(), runnable, parallel, "", "")
+	s.audit(r.Context(), actor, actionTaskStart, "scan_task", "",
+		fmt.Sprintf("批量发起扫描任务：受理 %d 个数据源，跳过 %d 个，任务并发数 %d", len(runnable), len(skipped), parallel),
+		auditResultOK, "", clientIP(r))
+	s.log(r.Context(), port.LevelINFO, "批量发起扫描任务",
+		port.Field{Key: "受理数", Value: fmt.Sprintf("%d", len(runnable))},
+		port.Field{Key: "跳过数", Value: fmt.Sprintf("%d", len(skipped))},
+		port.Field{Key: "任务并发数", Value: fmt.Sprintf("%d", parallel)},
+		port.Field{Key: "操作者", Value: actor})
+	message := "批量扫描任务已受理"
+	if len(runnable) == 0 {
+		message = "没有可发起的数据源"
+	} else {
+		message = fmt.Sprintf("已受理 %d 个扫描任务，按任务并发数 %d 依次执行；同一数据源同时仅允许一个运行中任务", len(runnable), parallel)
+	}
+	writeData(w, map[string]any{
+		"accepted": runnable,
+		"skipped":  skipped,
+		"parallel": parallel,
+		"message":  message,
+	})
+}
+
 // handleGetTask 任务详情（含解析后的汇总与失败对象清单，供控制台重试用）。
 func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 	t, err := s.mustTask(r)
@@ -115,7 +213,7 @@ func (s *Server) handleGetTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeData(w, s.enrichTaskDetailView(r.Context(), t.ID, newTaskView(t)))
+	writeData(w, s.enrichTaskDetailView(r.Context(), t.ID, newTaskView(t, s.dataSourceNames(r.Context()))))
 }
 
 // handleTaskProgress 任务进度。
@@ -125,7 +223,7 @@ func (s *Server) handleTaskProgress(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	view := newTaskView(t)
+	view := newTaskView(t, s.dataSourceNames(r.Context()))
 	stats, serr := s.store.CountTaskProgress(r.Context(), t.ID)
 	if serr != nil {
 		writeAPIError(w, errInternal("统计任务进度失败"))

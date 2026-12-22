@@ -43,6 +43,23 @@ func (s *SQLiteStore) GetDataSource(ctx context.Context, id string) (port.DataSo
 	return scanDataSource(row)
 }
 
+func (s *SQLiteStore) ListDataSourceNames(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name FROM data_source WHERE deleted_at IS NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
+}
+
 func (s *SQLiteStore) ListDataSources(ctx context.Context, f port.DataSourceFilter) (port.Page[port.DataSource], error) {
 	where := "WHERE deleted_at IS NULL"
 	args := []any{}

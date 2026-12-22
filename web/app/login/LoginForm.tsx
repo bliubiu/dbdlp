@@ -49,6 +49,11 @@ export function LoginForm() {
 
     const ok = await login(username.trim(), password);
     if (ok) {
+      // 初始口令必须先修改，改密成功后服务端会注销会话并要求重新登录
+      if (useAuthStore.getState().mustChangePassword) {
+        router.replace('/change-password/');
+        return;
+      }
       const next = searchParams.get('next');
       router.replace(next && next.startsWith('/') ? next : '/');
     }
@@ -63,7 +68,7 @@ export function LoginForm() {
             <ShieldCheck size={24} className="text-[var(--fg-on-brand)]" aria-hidden="true" />
           </span>
           <h1 className="text-[var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]">
-            达梦敏感数据扫描发现平台
+            数据库敏感数据扫描发现平台
           </h1>
           <p className="text-[var(--text-xs)] text-[var(--muted)]">管理员登录</p>
         </div>
@@ -73,6 +78,13 @@ export function LoginForm() {
           className="flex flex-col gap-[var(--space-4)] rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--surface)] p-[var(--space-6)]"
           noValidate
         >
+          {/* 改密成功后的引导提示 */}
+          {searchParams.get('changed') === '1' ? (
+            <Alert tone="success" title="密码已更新">
+              <span>请使用新密码重新登录。</span>
+            </Alert>
+          ) : null}
+
           {/* 顶层中文错误（会话过期/认证失败） */}
           {error ? (
             <Alert tone="danger" title="登录未通过">

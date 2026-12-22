@@ -19,6 +19,7 @@ const (
 	actionLogin       = "auth.login"
 	actionLogout      = "auth.logout"
 	actionLockout     = "auth.lockout"
+	actionChangePwd   = "auth.password.change"
 	actionDsCreate    = "datasource.create"
 	actionDsUpdate    = "datasource.update"
 	actionDsDelete    = "datasource.delete"
@@ -63,6 +64,15 @@ func (s *Server) authed(next http.HandlerFunc) http.HandlerFunc {
 				port.Field{Key: "账号", Value: user.Username})
 			writeAPIError(w, errForbidden("当前账号无权执行该操作"))
 			return
+		}
+		// 初始口令未修改前仅放行改密、会话查询与登出，防止越权访问业务数据。
+		if user.MustChangePassword {
+			switch r.URL.Path {
+			case "/api/v1/auth/change-password", "/api/v1/auth/me", "/api/v1/auth/logout":
+			default:
+				writeAPIError(w, errForbidden("请先修改初始密码后再使用控制台"))
+				return
+			}
 		}
 		ctx := context.WithValue(r.Context(), ctxUserKey{}, user)
 		ctx = context.WithValue(ctx, ctxSessionKey{}, sess)
@@ -189,9 +199,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		displayName = user.Username
 	}
 	writeData(w, map[string]any{
-		"token":       token,
-		"expiresAt":   expiresAt,
-		"displayName": displayName,
+		"token":              token,
+		"expiresAt":          expiresAt,
+		"displayName":        displayName,
+		"mustChangePassword": user.MustChangePassword,
 	})
 }
 
@@ -217,6 +228,60 @@ func (s *Server) failLogin(r *http.Request, username, userID, reason string) {
 		port.Field{Key: "连续失败次数", Value: fmt.Sprintf("%d", total)})
 }
 
+// changePasswordRequest 修改口令请求体。
+type changePasswordRequest struct {
+	OldPassword string `json:"oldPassword"`
+	NewPassword string `json:"newPassword"`
+}
+
+// handleChangePassword 修改当前账号口令；成功后清除强制改密标记并注销全部会话，需重新登录。
+func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
+	var req changePasswordRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	if req.OldPassword == "" || req.NewPassword == "" {
+		writeAPIError(w, errInvalid("原密码与新密码不能为空"))
+		return
+	}
+	if len(req.NewPassword) < 8 || len(req.NewPassword) > 64 {
+		writeAPIError(w, errInvalid("新密码长度必须为 8~64 个字符"))
+		return
+	}
+	if req.NewPassword == req.OldPassword {
+		writeAPIError(w, errInvalid("新密码不能与原密码相同"))
+		return
+	}
+	user := currentUser(r.Context())
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.OldPassword)) != nil {
+		s.audit(r.Context(), user.Username, actionChangePwd, "web_user", user.ID, "原密码校验失败", auditResultFailed, "原密码错误", clientIP(r))
+		writeAPIError(w, errUnauthorized("原密码错误"))
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		writeAPIError(w, errInternal("生成密码散列失败"))
+		return
+	}
+	if err := s.store.ChangePassword(r.Context(), user.ID, string(hash), true); err != nil {
+		s.log(r.Context(), port.LevelERROR, "保存新密码失败",
+			port.Field{Key: "账号", Value: user.Username},
+			port.Field{Key: "原因", Value: err.Error()})
+		writeAPIError(w, errInternal("保存新密码失败，请稍后重试"))
+		return
+	}
+	if err := s.store.DeleteSessionsByUser(r.Context(), user.ID); err != nil {
+		s.log(r.Context(), port.LevelERROR, "口令变更后注销会话失败",
+			port.Field{Key: "账号", Value: user.Username},
+			port.Field{Key: "原因", Value: err.Error()})
+		writeAPIError(w, errInternal("注销会话失败，请重新登录"))
+		return
+	}
+	s.audit(r.Context(), user.Username, actionChangePwd, "web_user", user.ID, "首次登录修改初始口令成功", auditResultOK, "", clientIP(r))
+	writeData(w, map[string]any{})
+}
+
 // handleLogout 登出：删除当前会话。
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	sess := currentSession(r.Context())
@@ -235,9 +300,10 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	user := currentUser(r.Context())
 	writeData(w, map[string]any{
-		"userId":      user.ID,
-		"username":    user.Username,
-		"role":        user.Role,
-		"displayName": user.DisplayName,
+		"userId":             user.ID,
+		"username":           user.Username,
+		"role":               user.Role,
+		"displayName":        user.DisplayName,
+		"mustChangePassword": user.MustChangePassword,
 	})
 }

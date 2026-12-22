@@ -63,7 +63,8 @@ low_peak_window = "22:00-06:00"
 retry_max = 3
 
 [engine]
-# 自定义规则文件，相对配置目录解析；文件缺失时回退内置规则
+# 规则物料路径（兼容保留项）：仅用于导入/导出物料参考，运行期不读取；
+# 规则真源为数据库 rule_definition 表，缺失本文件不影响启动与扫描
 rules_file = "configs/rules.yaml"
 # 规则未声明阈值时的默认置信阈值
 default_threshold = 0.5

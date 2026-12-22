@@ -219,10 +219,10 @@ func (r *htmlReporter) Export(_ context.Context, bundle port.ReportBundle, outDi
 
 	// 封面
 	b.WriteString(fmt.Sprintf(`<h1 style="font-size:22px;margin:0 0 6px">数据库敏感数据发现报告</h1>`+
-		`<div style="color:%s;font-size:13px;line-height:1.7">任务 <b>%s</b>｜状态 <b>%s</b>｜规则版本 <b>%s</b>｜数据源 <b>%s</b>｜生成时间 <b>%s</b><br/>`+
+		`<div style="color:%s;font-size:13px;line-height:1.7">任务 <b>%s</b>｜状态 <b>%s</b>｜规则版本 <b>%s</b>｜实例 <b>%s</b>｜生成时间 <b>%s</b><br/>`+
 		`说明：样例均为脱敏形态，不含完整明文；本报告仅用于内部安全合规。</div>`,
 		htmlMuted, esc(bundle.Task.ID), esc(taskStatusCN(string(bundle.Task.Status))), esc(bundle.Task.RuleVersion),
-		esc(bundle.Task.DataSourceID), time.Now().Format("2006-01-02 15:04:05")))
+		esc(reportInstanceName(bundle)), time.Now().Format("2006-01-02 15:04:05")))
 
 	// ① 扫描概况（口径：台账命中范围；总列数在任务进度接口，bundle 不含）
 	tableSet := map[string]bool{}

@@ -51,11 +51,19 @@ export interface LoginRequest {
   password: string;
 }
 
+/** POST /api/v1/auth/change-password 请求 */
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+}
+
 /** POST /api/v1/auth/login 响应 data */
 export interface LoginResult {
   token: string;
   expiresAt: string;
   displayName: string;
+  /** 初始口令未修改时为 true，必须先改密 */
+  mustChangePassword: boolean;
 }
 
 /** GET /api/v1/auth/me 响应 data */
@@ -63,12 +71,14 @@ export interface CurrentUser {
   userId: string;
   username: string;
   role: string;
+  displayName?: string;
+  mustChangePassword: boolean;
 }
 
 /* -------------------------------------------------------------- 数据源 */
 
-/** 数据源方言（首个实现为达梦 dm） */
-export type Dialect = 'dm' | 'mysql' | 'oracle' | 'postgresql' | 'kingbase';
+/** 数据源方言（与后端 port.Dialect / NewDriver 保持一致） */
+export type Dialect = 'oracle' | 'dameng' | 'mysql' | 'postgres';
 
 /** 连接状态 */
 export type ConnectionState = 'ok' | 'failed' | 'unknown' | 'testing';
@@ -211,14 +221,31 @@ export interface TaskProgress {
   failedCount: number;
 }
 
-/** POST /api/v1/tasks 请求体 */
+/** POST /api/v1/tasks 请求体：dataSourceId 单数据源（同步）；dataSourceIds 多数据源（后台并发，默认并发数 3），二者互斥 */
 export interface TaskCreateInput {
-  dataSourceId: string;
+  dataSourceId?: string;
+  dataSourceIds?: string[];
+  parallel?: number;
   scope?: string;
   sampleRows?: number;
   batchSize?: number;
   concurrency?: number;
   lowPeakWindow?: string;
+}
+
+/** 批量发起时单个数据源的跳过明细 */
+export interface TaskCreateSkipped {
+  dataSourceId: string;
+  reason: string;
+}
+
+/** POST /api/v1/tasks 响应：单数据源返回 taskId；批量返回受理/跳过明细 */
+export interface TaskCreateResult {
+  taskId?: string;
+  accepted?: string[];
+  skipped?: TaskCreateSkipped[];
+  parallel?: number;
+  message?: string;
 }
 
 /* -------------------------------------------------------------- 台账 */
@@ -298,21 +325,49 @@ export interface ReviewRecord {
 /* -------------------------------------------------------------- 规则 */
 
 /** 规则条目（只读查看，P11） */
+/** 规则定义（DB 为唯一真源） */
 export interface RuleItem {
-  id: string;
-  name: string;
+  ruleId: string;
   sensitiveType: string;
-  pattern: string;
-  threshold?: number;
   enabled: boolean;
-  validateStatus: 'valid' | 'invalid' | 'unknown';
-  description?: string;
+  custom: boolean;
+  regex: string;
+  regexDigest?: string;
+  verifier: string;
+  threshold: number;
+  bytescan?: {
+    minLen: number;
+    maxLen: number;
+    digitsOnly: boolean;
+    prefixBytes: string[];
+  };
+  dictionary?: string[];
+  dictKind?: string;
+  version?: string;
 }
 
-/** GET /api/v1/rules 响应 data */
+/** GET/POST/PATCH /api/v1/rules 响应 data */
 export interface RuleListResult {
   version: string;
   rules: RuleItem[];
+}
+
+/** 规则写入请求体 */
+export interface RuleWriteInput {
+  ruleId: string;
+  sensitiveType: string;
+  enabled: boolean;
+  regex: string;
+  verifier: string;
+  threshold: number;
+  bytescan?: {
+    minLen: number;
+    maxLen: number;
+    digitsOnly: boolean;
+    prefixBytes: string[];
+  };
+  dictionary?: string[];
+  dictKind?: string;
 }
 
 /** 规则版本快照 */
@@ -337,6 +392,8 @@ export interface ReportArtifact {
   filePath?: string;
   fileSize?: number;
   createdAt: string;
+  /** 产物文件已被清理或缺失；为 true 时下载不可用 */
+  fileMissing?: boolean;
 }
 
 /** POST /api/v1/reports 响应 data */

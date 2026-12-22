@@ -4,10 +4,11 @@ dbdlp.exe
 *.test
 *.out
 
-# 前端构建与依赖
+# 前端构建与依赖（out 内仅保留 .gitkeep 占位，供全新检出后 go:embed 直接编译通过）
 web/node_modules/
 web/.next/
-web/out/
+web/out/*
+!web/out/.gitkeep
 
 # 运行时数据（含加密库/密钥/日志/报告，禁止入库）
 data/

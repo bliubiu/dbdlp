@@ -70,7 +70,7 @@
 
 **唯一依据**：`02-架构设计文档.md` 第 13.2 节表格。前端页面接口期望（04 文档 2.4 节，50 余条）是页面级细化与参数变体，**不是新增端点**，须映射回本清单。
 
-通用约定：`/api/v1/` 前缀；统一响应 `{ "code": 0, "data": {}, "message": "" }`，`code=0` 成功、`message` 一律中文；分页 `data` 固定 `{ "items": [], "total": 100, "page": 1, "limit": 20, "hasMore": true }`；除登录外全部需 `Authorization: Bearer <token>`；**凭据不出后端**（响应中 `password` 恒为 `"******"`，host／IP 按脱敏规则输出）；静态资源同源部署，不引入跨域。
+通用约定：`/api/v1/` 前缀；统一响应 `{ "code": 0, "data": {}, "message": "" }`，`code=0` 成功、`message` 一律中文；分页 `data` 固定 `{ "items": [], "total": 100, "page": 1, "limit": 20, "hasMore": true }`；除登录外全部需 `Authorization: Bearer <token>`；**凭据不出后端**（响应中 `password` 恒为 `"******"`，数据源 host／IP 明文回显，2026-12-22 调整）；静态资源同源部署，不引入跨域。
 
 | 分组 | 端点（路径 · 方法） | 条数 |
 |---|---|---|

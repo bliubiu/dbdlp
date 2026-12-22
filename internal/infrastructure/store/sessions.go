@@ -67,11 +67,11 @@ func (s *SQLiteStore) SaveReportArtifact(ctx context.Context, r port.ReportArtif
 }
 
 func (s *SQLiteStore) GetUserByName(ctx context.Context, username string) (port.WebUser, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,username,password_hash,display_name,role,enabled,last_login_at,created_at,updated_at,deleted_at
+	row := s.db.QueryRowContext(ctx, `SELECT id,username,password_hash,display_name,role,enabled,must_change_password,last_login_at,created_at,updated_at,deleted_at
 		FROM web_user WHERE username=? AND deleted_at IS NULL`, username)
 	var u port.WebUser
 	var deleted, ll sql.NullString
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.DisplayName, &u.Role, &u.Enabled, &ll, &u.CreatedAt, &u.UpdatedAt, &deleted); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.DisplayName, &u.Role, &u.Enabled, &u.MustChangePassword, &ll, &u.CreatedAt, &u.UpdatedAt, &deleted); err != nil {
 		return port.WebUser{}, err
 	}
 	u.LastLoginAt = ll.String
@@ -98,6 +98,23 @@ func (s *SQLiteStore) GetValidSession(ctx context.Context, tokenHash string, now
 
 func (s *SQLiteStore) DeleteSession(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM web_session WHERE id=?`, id)
+	return err
+}
+
+// ChangePassword 更新口令散列；clearMustChange 为真时清除强制改密标记。
+func (s *SQLiteStore) ChangePassword(ctx context.Context, userID, passwordHash string, clearMustChange bool) error {
+	flag := 0
+	if clearMustChange {
+		flag = 1
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE web_user SET password_hash=?, must_change_password=CASE WHEN ?=1 THEN 0 ELSE must_change_password END, updated_at=? WHERE id=? AND deleted_at IS NULL`,
+		passwordHash, flag, nowText(), userID)
+	return err
+}
+
+// DeleteSessionsByUser 删除指定用户的全部会话，口令变更后强制重新登录。
+func (s *SQLiteStore) DeleteSessionsByUser(ctx context.Context, userID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM web_session WHERE user_id=?`, userID)
 	return err
 }
 

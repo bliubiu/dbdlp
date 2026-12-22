@@ -47,12 +47,17 @@ export default function TasksPage() {
   }, [hasRunning]);
 
   const handleSubmit = async () => {
-    const taskId = await store.submitDraft();
-    if (taskId) {
-      setDialogOpen(false);
+    const result = await store.submitDraft();
+    if (!result) return;
+    setDialogOpen(false);
+    if (result.taskId) {
       pushToast('扫描任务已发起，正在执行', 'success');
-      router.push(`/tasks/${taskId}`);
+      router.push(`/tasks/${result.taskId}`);
+      return;
     }
+    // 批量发起：任务后台并发执行，留在列表页轮询观察
+    pushToast(result.message ?? '批量扫描任务已受理', 'success');
+    void store.fetchList();
   };
 
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));

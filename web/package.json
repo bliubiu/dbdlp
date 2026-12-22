@@ -2,10 +2,11 @@
   "name": "dbdlp-console",
   "version": "2026.11.13.0",
   "private": true,
-  "description": "dbdlp 达梦数据库敏感数据扫描发现平台 · 网页控制台（静态导出，由 Go 同源托管）",
+  "description": "dbdlp 数据库敏感数据扫描发现平台 · 网页控制台（静态导出，由 Go 同源托管）",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node -e \"const fs=require('fs');fs.mkdirSync('out',{recursive:true});fs.writeFileSync('out/.gitkeep','')\"",
     "start": "npx serve out",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"

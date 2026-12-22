@@ -17,6 +17,13 @@ import { Button } from '@/components/ui/button';
 import { Alert, Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
 import { Field, Input } from '@/components/ui/input';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/overlays';
+import {
   ConnectionTestPanel,
   CredentialField,
   FormActions,
@@ -196,15 +203,22 @@ export function DataSourceFormPage({ id }: { id?: string }) {
 
                   <Field label="数据库方言" htmlFor="ds-dialect-field" required error={store.errors.dialect}>
                     <div className="flex items-center gap-[var(--space-2)]">
-                      <Input
-                        id="ds-dialect-field"
+                      <Select
                         value={store.values.dialect}
-                        onChange={(e) =>
-                          store.setValue('dialect', e.target.value as typeof store.values.dialect)
+                        onValueChange={(value) =>
+                          store.setValue('dialect', value as typeof store.values.dialect)
                         }
-                        placeholder="dm"
-                        className="font-[var(--font-mono)]"
-                      />
+                      >
+                        <SelectTrigger id="ds-dialect-field" className="font-[var(--font-mono)]">
+                          <SelectValue placeholder="选择数据库类型" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="oracle">Oracle</SelectItem>
+                          <SelectItem value="dameng">达梦 dameng</SelectItem>
+                          <SelectItem value="mysql">MySQL</SelectItem>
+                          <SelectItem value="postgres">PostgreSQL</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <ReadOnlyBadge />
                     </div>
                   </Field>

@@ -92,6 +92,14 @@ func esc(s string) string {
 
 type excelReporter struct{}
 
+// reportInstanceName 返回报告展示用可读实例名；缺失时回退数据源 ID。
+func reportInstanceName(b port.ReportBundle) string {
+	if b.Task.DataSourceName != "" {
+		return b.Task.DataSourceName
+	}
+	return b.Task.DataSourceID
+}
+
 func (r *excelReporter) Format() port.ReportFormat { return port.FormatExcel }
 
 func (r *excelReporter) Export(_ context.Context, bundle port.ReportBundle, outDir string) (string, error) {
@@ -104,12 +112,14 @@ func (r *excelReporter) Export(_ context.Context, bundle port.ReportBundle, outD
 	f.setCell("概览", "A1", "数据库敏感数据发现报告")
 	f.setCell("概览", "A2", "任务ID")
 	f.setCell("概览", "B2", bundle.Task.ID)
-	f.setCell("概览", "A3", "数据源ID")
-	f.setCell("概览", "B3", bundle.Task.DataSourceID)
-	f.setCell("概览", "A4", "生成时间")
-	f.setCell("概览", "B4", time.Now().Format("2006-01-02 15:04:05"))
-	f.setCell("概览", "A5", "命中字段数")
-	f.setCell("概览", "B5", fmt.Sprintf("%d", len(bundle.Findings)))
+	f.setCell("概览", "A3", "实例名")
+	f.setCell("概览", "B3", reportInstanceName(bundle))
+	f.setCell("概览", "A4", "数据源ID")
+	f.setCell("概览", "B4", bundle.Task.DataSourceID)
+	f.setCell("概览", "A5", "生成时间")
+	f.setCell("概览", "B5", time.Now().Format("2006-01-02 15:04:05"))
+	f.setCell("概览", "A6", "命中字段数")
+	f.setCell("概览", "B6", fmt.Sprintf("%d", len(bundle.Findings)))
 
 	// 字段台账 sheet
 	headers := []string{"库", "表", "字段", "类型", "敏感类型", "命中数", "采样数", "命中率", "验证通过", "置信度", "风险等级", "存储形态", "脱敏样例"}

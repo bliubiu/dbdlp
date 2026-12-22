@@ -45,7 +45,7 @@ func (s *Server) handleListFindings(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errInternal("查询字段台账失败"))
 		return
 	}
-	writeData(w, pageDataOf(newFindingViews(res.Items), res.Total, res.Page, res.Limit, res.HasMore))
+	writeData(w, pageDataOf(newFindingViews(res.Items, s.dataSourceNames(r.Context())), res.Total, res.Page, res.Limit, res.HasMore))
 }
 
 // handleGetFinding 字段台账详情（含掩码样例）。
@@ -55,7 +55,7 @@ func (s *Server) handleGetFinding(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeData(w, newFindingView(f))
+	writeData(w, newFindingView(f, s.dataSourceNames(r.Context())))
 }
 
 // handleListHits 字段命中明细（仅掩码值）。

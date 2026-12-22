@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     detail TEXT, result TEXT NOT NULL, error_message TEXT, ip_masked TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS web_user (
     id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, display_name TEXT, role TEXT NOT NULL DEFAULT 'admin',
-    enabled INTEGER NOT NULL DEFAULT 1, last_login_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
+    enabled INTEGER NOT NULL DEFAULT 1, must_change_password INTEGER NOT NULL DEFAULT 0, last_login_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
 CREATE TABLE IF NOT EXISTS web_session (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -96,6 +96,12 @@ CREATE TABLE IF NOT EXISTS scan_checkpoint (
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(task_id, table_meta_id, column_name));
 CREATE TABLE IF NOT EXISTS report_artifact (
     id TEXT PRIMARY KEY, task_id TEXT NOT NULL, format TEXT NOT NULL, file_path TEXT NOT NULL, file_size INTEGER, generated_by TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rule_definition (
+    rule_id TEXT PRIMARY KEY, sensitive_type TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
+    custom INTEGER NOT NULL DEFAULT 0, regex TEXT NOT NULL DEFAULT '', verifier TEXT,
+    threshold REAL NOT NULL DEFAULT 0.5, bytescan TEXT NOT NULL DEFAULT '{}',
+    dictionary TEXT NOT NULL DEFAULT '[]', dict_kind TEXT,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 `
 
@@ -125,7 +131,7 @@ func NewSQLiteStore(dbPath string) (*SQLiteStore, error) {
 func (s *SQLiteStore) DB() *sql.DB { return s.db }
 
 // Migrate 执行建表（幂等）。
-func (s *SQLiteStore) Migrate(_ context.Context) error {
+func (s *SQLiteStore) Migrate(ctx context.Context) error {
 	for _, stmt := range strings.Split(ddl, ";") {
 		stmt = strings.TrimSpace(stmt)
 		if stmt == "" || strings.HasPrefix(stmt, "PRAGMA") {
@@ -139,6 +145,40 @@ func (s *SQLiteStore) Migrate(_ context.Context) error {
 		if _, err := s.db.Exec(stmt); err != nil {
 			return fmt.Errorf("建表失败：%w", err)
 		}
+	}
+	if err := s.ensureColumn(ctx, "web_user", "must_change_password", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureColumn 为已有库幂等补充新列，避免旧版本升级后列缺失。
+func (s *SQLiteStore) ensureColumn(ctx context.Context, table, column, definition string) error {
+	rows, err := s.db.QueryContext(ctx, "PRAGMA table_info("+table+")")
+	if err != nil {
+		return fmt.Errorf("查询表结构失败：%w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultValue, &pk); err != nil {
+			return fmt.Errorf("读取表结构失败：%w", err)
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("遍历表结构失败：%w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("关闭表结构查询失败：%w", err)
+	}
+	if _, err := s.db.ExecContext(ctx, "ALTER TABLE "+table+" ADD COLUMN "+column+" "+definition); err != nil {
+		return fmt.Errorf("补充字段 %s.%s 失败：%w", table, column, err)
 	}
 	return nil
 }

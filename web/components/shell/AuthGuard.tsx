@@ -31,6 +31,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       if (!ok && useAuthStore.getState().token === null) {
         invalidate('登录状态已失效，请重新登录');
         router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+      // 初始口令未修改前不得访问控制台业务页
+      if (ok && useAuthStore.getState().mustChangePassword && pathname !== '/change-password') {
+        router.replace('/change-password/');
       }
     };
     void verify();

@@ -97,6 +97,8 @@ type Store interface {
 	BatchCreateDataSources(ctx context.Context, items []DataSource) error // 整批事务
 	// GetDataSourceByName 按名称查数据源（含软删除行，用于名称占用判定）。
 	GetDataSourceByName(ctx context.Context, name string) (DataSource, error)
+	// ListDataSourceNames 返回数据源 ID 到实例名的映射，供台账与任务视图展示可读实例名。
+	ListDataSourceNames(ctx context.Context) (map[string]string, error)
 	// 任务与断点
 	CreateTask(ctx context.Context, t ScanTask) error
 	GetTask(ctx context.Context, id string) (ScanTask, error)
@@ -126,6 +128,10 @@ type Store interface {
 	ListSchemasByTask(ctx context.Context, taskID string) ([]SchemaMetaRow, error)
 	ListTablesByTask(ctx context.Context, taskID string) ([]TableMetaRow, error)
 	ListColumnsByTask(ctx context.Context, taskID string) ([]ColumnMetaRow, error)
+	// 规则真源（DB）
+	ListRuleDefinitions(ctx context.Context) ([]Rule, error)
+	UpsertRuleDefinitions(ctx context.Context, rules []Rule) error
+	DeleteRuleDefinition(ctx context.Context, ruleID string) error
 	// 规则/复核/审计/报告
 	SaveRuleSnapshot(ctx context.Context, version string, rules []Rule) error
 	// ListRuleSnapshots 分页列出规则版本快照摘要。
@@ -157,6 +163,10 @@ type Store interface {
 	GetUserByID(ctx context.Context, id string) (WebUser, error)
 	// UpdateUserLastLogin 更新用户最近登录时间。
 	UpdateUserLastLogin(ctx context.Context, id string) error
+	// ChangePassword 更新口令散列；clearMustChange 为真时清除强制改密标记。
+	ChangePassword(ctx context.Context, userID, passwordHash string, clearMustChange bool) error
+	// DeleteSessionsByUser 删除指定用户的全部会话，强制使用新口令重新登录。
+	DeleteSessionsByUser(ctx context.Context, userID string) error
 	CreateSession(ctx context.Context, s WebSession) error
 	GetValidSession(ctx context.Context, tokenHash string, now time.Time) (WebSession, error)
 	DeleteSession(ctx context.Context, id string) error

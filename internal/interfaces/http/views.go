@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"dbdlp/internal/domain/mask"
 	"dbdlp/internal/domain/port"
 )
 
-// 本文件定义对外视图结构：凭据永不出后端，密码恒为占位串，主机按 IP 规则脱敏。
+// 本文件定义对外视图结构：凭据永不出后端，密码恒为占位串；
+// 数据源主机/IP 为用户录入的资产连接信息，接口明文回显（2026-12-22 口径调整），
+// 运行日志、审计与报告内的 IPv4 仍按 14.2 脱敏。
 
 // passwordPlaceholder 密码占位串（固定值，前端不得回显真实凭据）。
 const passwordPlaceholder = "******"
@@ -42,12 +43,12 @@ type DataSourceView struct {
 }
 
 // newDataSourceView 由领域实体构造对外视图。
-// host 为解密后的明文主机名／IP，脱敏后回显；dsn 含凭据，一律不回显。
+// host 为解密后的明文主机名／IP，明文回显；dsn 含凭据，一律不回显。
 func (s *Server) newDataSourceView(ds port.DataSource) DataSourceView {
 	host := ""
 	if s.cipher != nil {
 		if plain, err := s.cipher.Decrypt(ds.HostEnc); err == nil {
-			host = mask.MaskIPv4(plain)
+			host = plain
 		}
 	}
 	return DataSourceView{
@@ -106,9 +107,10 @@ const (
 
 // TaskView 扫描任务对外视图。
 type TaskView struct {
-	ID            string          `json:"id"`
-	DataSourceID  string          `json:"dataSourceId"`
-	InstanceID    string          `json:"instanceId"`
+	ID             string          `json:"id"`
+	DataSourceID   string          `json:"dataSourceId"`
+	DataSourceName string          `json:"dataSourceName,omitempty"`
+	InstanceID     string          `json:"instanceId"`
 	Scope         string          `json:"scope"`
 	Status        string          `json:"status"`
 	RuleVersion   string          `json:"ruleVersion"`
@@ -125,10 +127,27 @@ type TaskView struct {
 	UpdatedAt     string          `json:"updatedAt"`
 }
 
+// dataSourceNames 一次性读取数据源名称映射；查询失败时返回空映射，展示回退到数据源 ID。
+func (s *Server) dataSourceNames(ctx context.Context) map[string]string {
+	names, err := s.store.ListDataSourceNames(ctx)
+	if err != nil {
+		return nil
+	}
+	return names
+}
+
+func instanceLabel(id string, names map[string]string) string {
+	if name := names[id]; name != "" {
+		return name
+	}
+	return id
+}
+
 // newTaskView 由领域实体构造视图；summary 为 JSON 字符串，解析失败不阻断返回。
-func newTaskView(t port.ScanTask) TaskView {
+func newTaskView(t port.ScanTask, names map[string]string) TaskView {
+	label := instanceLabel(t.DataSourceID, names)
 	v := TaskView{
-		ID: t.ID, DataSourceID: t.DataSourceID, InstanceID: t.DataSourceID, Scope: t.Scope,
+		ID: t.ID, DataSourceID: t.DataSourceID, DataSourceName: label, InstanceID: label, Scope: t.Scope,
 		Status: string(t.Status), RuleVersion: t.RuleVersion, SampleRows: t.SampleRows,
 		BatchSize: t.BatchSize, Concurrency: t.Concurrency, LowPeakWindow: t.LowPeakWindow,
 		TriggeredBy: t.TriggeredBy, ErrorMessage: t.ErrorMessage, StartedAt: t.StartedAt,
@@ -153,10 +172,10 @@ func newTaskView(t port.ScanTask) TaskView {
 }
 
 // newTaskViews 批量构造任务视图。
-func newTaskViews(items []port.ScanTask) []TaskView {
+func newTaskViews(items []port.ScanTask, names map[string]string) []TaskView {
 	out := make([]TaskView, 0, len(items))
 	for _, t := range items {
-		out = append(out, newTaskView(t))
+		out = append(out, newTaskView(t, names))
 	}
 	return out
 }
@@ -196,6 +215,7 @@ type FindingView struct {
 	ID             string   `json:"id"`
 	TaskID         string   `json:"taskId"`
 	DataSourceID   string   `json:"dataSourceId"`
+	DataSourceName string   `json:"dataSourceName,omitempty"`
 	InstanceID     string   `json:"instanceId"`
 	ColumnMetaID   string   `json:"columnMetaId"`
 	SchemaName     string   `json:"schemaName"`
@@ -218,13 +238,14 @@ type FindingView struct {
 }
 
 // newFindingView 由领域实体构造视图。
-func newFindingView(f port.ColumnFinding) FindingView {
+func newFindingView(f port.ColumnFinding, names map[string]string) FindingView {
 	types := f.SensitiveTypes
 	if types == nil {
 		types = []string{}
 	}
+	label := instanceLabel(f.DataSourceID, names)
 	return FindingView{
-		ID: f.ID, TaskID: f.TaskID, DataSourceID: f.DataSourceID, InstanceID: f.DataSourceID,
+		ID: f.ID, TaskID: f.TaskID, DataSourceID: f.DataSourceID, DataSourceName: label, InstanceID: label,
 		ColumnMetaID: f.ColumnMetaID, SchemaName: f.SchemaName, TableName: f.TableName,
 		ColumnName: f.ColumnName, DataType: f.DataType, ColumnComment: f.ColumnComment,
 		SensitiveTypes: types, SampleTotal: f.SampleTotal, SampleHit: f.SampleHit,
@@ -235,10 +256,10 @@ func newFindingView(f port.ColumnFinding) FindingView {
 }
 
 // newFindingViews 批量构造台账视图。
-func newFindingViews(items []port.ColumnFinding) []FindingView {
+func newFindingViews(items []port.ColumnFinding, names map[string]string) []FindingView {
 	out := make([]FindingView, 0, len(items))
 	for _, f := range items {
-		out = append(out, newFindingView(f))
+		out = append(out, newFindingView(f, names))
 	}
 	return out
 }
@@ -271,24 +292,45 @@ func newAuditLogViews(items []port.AuditLog) []AuditLogView {
 }
 
 // RuleView 规则对外视图。
+type BytescanView struct {
+	MinLen      int      `json:"minLen"`
+	MaxLen      int      `json:"maxLen"`
+	DigitsOnly  bool     `json:"digitsOnly"`
+	PrefixBytes []string `json:"prefixBytes"`
+}
+
 type RuleView struct {
-	RuleID        string  `json:"ruleId"`
-	SensitiveType string  `json:"sensitiveType"`
-	Enabled       bool    `json:"enabled"`
-	Custom        bool    `json:"custom"`
-	Regex         string  `json:"regex"`
-	RegexDigest   string  `json:"regexDigest"`
-	Verifier      string  `json:"verifier"`
-	Threshold     float64 `json:"threshold"`
+	RuleID        string       `json:"ruleId"`
+	SensitiveType string       `json:"sensitiveType"`
+	Enabled       bool         `json:"enabled"`
+	Custom        bool         `json:"custom"`
+	Regex         string       `json:"regex"`
+	RegexDigest   string       `json:"regexDigest"`
+	Verifier      string       `json:"verifier"`
+	Threshold     float64      `json:"threshold"`
+	Bytescan      BytescanView `json:"bytescan"`
+	Dictionary    []string     `json:"dictionary"`
+	DictKind      string       `json:"dictKind"`
+	Version       string       `json:"version,omitempty"`
 }
 
 // newRuleViews 批量构造规则视图。
 func newRuleViews(items []port.Rule) []RuleView {
 	out := make([]RuleView, 0, len(items))
 	for _, r := range items {
+		dict := r.Dictionary
+		if dict == nil {
+			dict = []string{}
+		}
+		prefix := r.Bytescan.PrefixBytes
+		if prefix == nil {
+			prefix = []string{}
+		}
 		out = append(out, RuleView{
 			RuleID: r.RuleID, SensitiveType: r.SensitiveType, Enabled: r.Enabled, Custom: r.Custom,
 			Regex: r.Regex, RegexDigest: r.RegexDigest, Verifier: r.Verifier, Threshold: r.Threshold,
+			Bytescan: BytescanView{MinLen: r.Bytescan.MinLen, MaxLen: r.Bytescan.MaxLen, DigitsOnly: r.Bytescan.DigitsOnly, PrefixBytes: prefix},
+			Dictionary: dict, DictKind: r.DictKind, Version: r.Version,
 		})
 	}
 	return out

@@ -16,7 +16,7 @@ import (
 //
 // 该方法刻意不进入 port.Store 接口：控制台引导属于基础设施实现细节，
 // 不应扩大领域端口的职责范围。
-func (s *SQLiteStore) EnsureAdminUser(ctx context.Context, username, password, displayName string) (created bool, err error) {
+func (s *SQLiteStore) EnsureAdminUser(ctx context.Context, username, password, displayName string, mustChange bool) (created bool, err error) {
 	if username == "" {
 		return false, fmt.Errorf("管理员账号不能为空")
 	}
@@ -39,11 +39,20 @@ func (s *SQLiteStore) EnsureAdminUser(ctx context.Context, username, password, d
 		displayName = "系统管理员"
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO web_user
-		(id,username,password_hash,display_name,role,enabled,created_at,updated_at)
-		VALUES (?,?,?,?,'admin',1,?,?)`,
-		newID(), username, string(hash), displayName, nowText(), nowText())
+		(id,username,password_hash,display_name,role,enabled,must_change_password,created_at,updated_at)
+		VALUES (?,?,?,?,'admin',1,?,?,?)`,
+		newID(), username, string(hash), displayName, boolToInt(mustChange), nowText(), nowText())
 	if err != nil {
 		return false, fmt.Errorf("写入管理员账号失败：%w", err)
 	}
 	return true, nil
+}
+
+// HasAnyUser 判断库中是否已有未删除的控制台账号。
+func (s *SQLiteStore) HasAnyUser(ctx context.Context) (bool, error) {
+	var total int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM web_user WHERE deleted_at IS NULL`).Scan(&total); err != nil {
+		return false, fmt.Errorf("查询控制台账号数量失败：%w", err)
+	}
+	return total > 0, nil
 }

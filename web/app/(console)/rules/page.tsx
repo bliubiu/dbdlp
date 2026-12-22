@@ -1,27 +1,32 @@
 'use client';
 
 /**
- * dbdlp 控制台 · P11 规则管理页（04 文档 §2.3）
+ * dbdlp 控制台 · P11 规则管理页
  *
- * 规则表格 + 右侧详情面板；顶部版本徽章与快照切换。
- * **只读查看**：不提供在线编辑规则的能力。
+ * 数据库为唯一真源：支持新增/调整/启停/删除规则与 rules.yaml 物料导入导出。
+ * 规则变更后自动生成新版本，对新建扫描任务即时生效。
  */
 
 import * as React from 'react';
-import { Lock, RefreshCw } from 'lucide-react';
+import { Download, Plus, RefreshCw, Upload } from 'lucide-react';
 import { useRuleStore } from '@/stores/useRuleStore';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge } from '@/components/ui/primitives';
 import {
   RuleDetailPanel,
+  RuleFormDialog,
   RuleSnapshotList,
   RuleTable,
   RuleVersionBadge,
 } from '@/components/business/rules';
 import { PageDensity } from '@/components/shell/PageDensity';
+import type { RuleItem, RuleWriteInput } from '@/types/api';
 
 export default function RulesPage() {
   const store = useRuleStore();
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  /** undefined=关闭，null=新增，RuleItem=编辑 */
+  const [formRule, setFormRule] = React.useState<RuleItem | null | undefined>(undefined);
 
   React.useEffect(() => {
     void store.fetchRules();
@@ -29,25 +34,72 @@ export default function RulesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selected = store.rules.find((rule) => rule.id === store.selectedId) ?? null;
+  const selected = store.rules.find((rule) => rule.ruleId === store.selectedId) ?? null;
+
+  const toInput = (rule: RuleItem): RuleWriteInput => ({
+    ruleId: rule.ruleId,
+    sensitiveType: rule.sensitiveType,
+    enabled: rule.enabled,
+    regex: rule.regex,
+    verifier: rule.verifier,
+    threshold: rule.threshold,
+    bytescan: rule.bytescan,
+    dictionary: rule.dictionary,
+    dictKind: rule.dictKind,
+  });
+
+  const handleToggle = (rule: RuleItem) => {
+    void store.saveRule({ ...toInput(rule), enabled: !rule.enabled }, true);
+  };
+
+  const handleDelete = (rule: RuleItem) => {
+    if (window.confirm(`确定删除自定义规则 ${rule.ruleId}？删除后新建任务将不再使用该规则。`)) {
+      void store.removeRule(rule.ruleId);
+    }
+  };
+
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const content = await file.text();
+    await store.importYaml(content);
+  };
 
   return (
     <div className="flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      {/* 页头 */}
       <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
         <div className="flex flex-col gap-[var(--space-1)]">
           <h1>规则管理</h1>
           <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            查看当前生效的敏感识别规则与历史版本快照
+            数据库为唯一真源，变更规则后自动生成新版本，对新建扫描任务即时生效
           </p>
-          <p className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
-            <Lock size={12} aria-hidden="true" />
-            规则为只读视图，变更需在服务端配置并发布新版本
+          <p className="text-[var(--text-xs)] text-[var(--muted)]">
+            rules.yaml 仅作为物料导入/导出载体，不再作为运行期规则来源
           </p>
         </div>
-        <div className="flex items-center gap-[var(--space-2)]">
+        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
           {store.version ? <RuleVersionBadge version={store.version} /> : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".yaml,.yml,text/yaml"
+            className="hidden"
+            onChange={handleImportFile}
+          />
+          <Button variant="primary" size="sm" onClick={() => setFormRule(null)}>
+            <Plus size={16} aria-hidden="true" />
+            新增规则
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+            <Upload size={16} aria-hidden="true" />
+            导入物料
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void store.downloadYaml()}>
+            <Download size={16} aria-hidden="true" />
+            导出物料
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -64,8 +116,13 @@ export default function RulesPage() {
       </div>
 
       {store.error ? (
-        <Alert tone="danger" title="规则清单加载失败">
+        <Alert tone="danger" title="规则操作失败">
           {store.error}
+        </Alert>
+      ) : null}
+      {store.notice ? (
+        <Alert tone="success" title="操作成功">
+          {store.notice}
         </Alert>
       ) : null}
 
@@ -76,6 +133,9 @@ export default function RulesPage() {
             loading={store.loading}
             selectedId={store.selectedId}
             onSelect={(id) => store.setSelected(id)}
+            onEdit={(rule) => setFormRule(rule)}
+            onToggle={handleToggle}
+            onDelete={handleDelete}
           />
           <RuleSnapshotList
             snapshots={store.snapshots}
@@ -84,9 +144,21 @@ export default function RulesPage() {
           />
         </div>
         <div className="lg:col-span-4">
-          <RuleDetailPanel rule={selected} />
+          <RuleDetailPanel rule={selected} onEdit={(rule) => setFormRule(rule)} />
         </div>
       </div>
+
+      {formRule !== undefined ? (
+        <RuleFormDialog
+          rule={formRule}
+          onClose={() => setFormRule(undefined)}
+          onSubmit={(input, editing) => store.saveRule(input, editing)}
+        />
+      ) : null}
+      {/* 历史版本查看提示 */}
+      {store.version && store.rules.length > 0 && store.rules[0].version !== store.version ? (
+        <Badge tone="neutral">当前查看历史版本快照，正则正文不落库</Badge>
+      ) : null}
     </div>
   );
 }

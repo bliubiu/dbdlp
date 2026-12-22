@@ -17,6 +17,10 @@ func (s *Service) exportReport(ctx context.Context, taskID, dataSourceID, versio
 	if len(formats) == 0 {
 		return nil
 	}
+	instanceName := dataSourceID
+	if ds, err := s.store.GetDataSource(ctx, dataSourceID); err == nil && ds.Name != "" {
+		instanceName = ds.Name
+	}
 	for _, f := range formats {
 		r, err := s.reporterFactory(port.ReportFormat(f))
 		if err != nil {
@@ -27,7 +31,7 @@ func (s *Service) exportReport(ctx context.Context, taskID, dataSourceID, versio
 			return fmt.Errorf("构建 %s 报告器失败：%w", f, err)
 		}
 		bundle := port.ReportBundle{
-			Task:     port.ScanTask{ID: taskID, DataSourceID: dataSourceID, Status: port.TaskStatusDone, RuleVersion: version},
+			Task:     port.ScanTask{ID: taskID, DataSourceID: dataSourceID, DataSourceName: instanceName, Status: port.TaskStatusDone, RuleVersion: version},
 			Findings: findings,
 			Rules:    rules,
 		}

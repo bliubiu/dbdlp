@@ -1,13 +1,16 @@
 package httpapi
 
 import (
+	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
 
 // 本文件实现静态资源同端口托管：/api/v1/* 优先，未知路径回落到 index.html（SPA）。
+// 资源来源两级：磁盘 static_dir 存在时优先（便于不重编译更新前端），缺失时回退 go:embed 内嵌资源。
 
 // SetStaticDir 更新前端静态资源目录；serve 命令行参数覆盖配置值时调用。
 func (s *Server) SetStaticDir(dir string) {
@@ -20,12 +23,21 @@ func (s *Server) SetStaticDir(dir string) {
 	s.staticDir = dir
 }
 
-// handleStatic 静态资源处理；静态目录不存在时统一返回 404。
+// handleStatic 静态资源处理；磁盘目录与内嵌资源均不可用时统一返回 404。
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
-	if !s.staticExists() {
-		http.NotFound(w, r)
+	if s.staticExists() {
+		s.serveDiskStatic(w, r)
 		return
 	}
+	if s.embeddedFS != nil {
+		s.serveEmbeddedStatic(w, r)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+// serveDiskStatic 服务磁盘静态目录（原目录模式行为不变）。
+func (s *Server) serveDiskStatic(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		writeAPIError(w, errNotFound("请求的资源不存在"))
 		return
@@ -83,4 +95,38 @@ func (s *Server) safeStaticPath(rel string) (string, bool) {
 		return "", false
 	}
 	return abs, true
+}
+
+// serveEmbeddedStatic 服务内嵌静态资源（单文件模式）；目录或未知路径回落 index.html（SPA）。
+func (s *Server) serveEmbeddedStatic(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeAPIError(w, errNotFound("请求的资源不存在"))
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	name = strings.TrimSuffix(name, "/")
+	if name == "" {
+		name = "index.html"
+	}
+	if !fs.ValidPath(name) {
+		http.NotFound(w, r)
+		return
+	}
+	if info, err := fs.Stat(s.embeddedFS, name); err == nil && !info.IsDir() {
+		http.ServeFileFS(w, r, s.embeddedFS, name)
+		return
+	}
+	// 请求命中目录（如 /login/）时优先取目录内 index.html
+	if idx := path.Join(name, "index.html"); idx != name {
+		if _, err := fs.Stat(s.embeddedFS, idx); err == nil {
+			http.ServeFileFS(w, r, s.embeddedFS, idx)
+			return
+		}
+	}
+	// SPA 回落：未知路径交由前端路由处理
+	if _, err := fs.Stat(s.embeddedFS, "index.html"); err == nil {
+		http.ServeFileFS(w, r, s.embeddedFS, "index.html")
+		return
+	}
+	http.NotFound(w, r)
 }

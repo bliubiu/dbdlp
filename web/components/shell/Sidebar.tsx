@@ -95,7 +95,7 @@ export function Sidebar() {
         <ShieldCheck size={20} className="shrink-0 text-[var(--fg-on-brand)]" aria-hidden="true" />
         {collapsed ? null : (
           <span className="truncate text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg-on-brand)]">
-            达梦敏感数据扫描
+            数据库敏感数据扫描
           </span>
         )}
       </div>

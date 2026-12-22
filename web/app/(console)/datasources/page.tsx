@@ -47,6 +47,18 @@ export default function DataSourcesPage() {
     pushToast('批量连接测试已完成', 'success');
   };
 
+  /** 单条连接测试：结束后按结果弹提示，避免等待期间无可感知反馈 */
+  const handleTestOne = async (id: string) => {
+    await store.testOne(id);
+    const result = store.testResults[id];
+    if (!result) return;
+    if (result.ok) {
+      pushToast(`连接测试通过${result.latencyMs ? `（耗时 ${result.latencyMs} ms）` : ''}`, 'success');
+    } else {
+      pushToast(`连接测试失败：${result.message}`, 'error');
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeletePending(true);
@@ -118,10 +130,11 @@ export default function DataSourcesPage() {
         items={store.items}
         selected={store.selected}
         testResults={store.testResults}
+        testing={store.testing}
         loading={store.loading}
         onToggle={store.toggleSelected}
         onToggleAll={handleToggleAll}
-        onTest={(id) => void store.testOne(id)}
+        onTest={(id) => void handleTestOne(id)}
         onDelete={(item) => {
           setDeleteTarget(item);
           setDeleteError(null);

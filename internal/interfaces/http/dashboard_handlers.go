@@ -40,7 +40,7 @@ func (s *Server) handleDashboardSummary(w http.ResponseWriter, r *http.Request) 
 	tableCount, columnCount, hitColumnCount := 0, 0, 0
 	if taskID != "" {
 		if t, terr := s.store.GetTask(r.Context(), taskID); terr == nil {
-			view := newTaskView(t)
+			view := newTaskView(t, nil)
 			tableCount = view.Summary.TableCount
 			columnCount = view.Summary.ColumnCount
 			hitColumnCount = view.Summary.HitColumnCount

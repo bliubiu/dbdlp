@@ -236,3 +236,65 @@ func TestEndToEndLoginAndList(t *testing.T) {
 		t.Fatalf("未认证期望 HTTP 401，实际 %d", noAuthResp.StatusCode)
 	}
 }
+
+// TestFirstLoginMustChangePassword 验证初始口令强制改密：业务端点被拦截 → 改密成功 → 旧会话失效 → 新口令重新登录。
+func TestFirstLoginMustChangePassword(t *testing.T) {
+	env := newTestEnv(t)
+	hash, err := bcrypt.GenerateFromPassword([]byte("admin"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("生成初始口令散列失败：%v", err)
+	}
+	if _, err := env.store.DB().Exec(`UPDATE web_user SET password_hash=?, must_change_password=1 WHERE username='admin'`, string(hash)); err != nil {
+		t.Fatalf("切换为初始口令失败：%v", err)
+	}
+
+	// 1. 初始口令登录，响应须标记强制改密
+	res, body := doRequest(t, env.handler, http.MethodPost, "/api/v1/auth/login", "",
+		map[string]string{"username": "admin", "password": "admin"})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("初始口令登录期望 HTTP 200，实际 %d（%s）", res.StatusCode, string(body))
+	}
+	loginData, _ := decodeResp(t, body).Data.(map[string]any)
+	if loginData["mustChangePassword"] != true {
+		t.Fatalf("登录响应 mustChangePassword 期望 true，实际 %v", loginData["mustChangePassword"])
+	}
+	token, _ := loginData["token"].(string)
+	if token == "" {
+		t.Fatal("登录响应缺少 token")
+	}
+
+	// 2. 未改密前访问业务端点须被拒绝
+	res, body = doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources", token, nil)
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("未改密访问业务端点期望 HTTP 403，实际 %d（%s）", res.StatusCode, string(body))
+	}
+
+	// 3. 改密成功
+	res, body = doRequest(t, env.handler, http.MethodPost, "/api/v1/auth/change-password", token,
+		map[string]string{"oldPassword": "admin", "newPassword": "NewPass@123"})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("改密期望 HTTP 200，实际 %d（%s）", res.StatusCode, string(body))
+	}
+
+	// 4. 改密后旧会话失效
+	res, _ = doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources", token, nil)
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("改密后旧会话期望 HTTP 401，实际 %d", res.StatusCode)
+	}
+
+	// 5. 新口令重新登录后可正常使用
+	res, body = doRequest(t, env.handler, http.MethodPost, "/api/v1/auth/login", "",
+		map[string]string{"username": "admin", "password": "NewPass@123"})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("新口令登录期望 HTTP 200，实际 %d（%s）", res.StatusCode, string(body))
+	}
+	loginData, _ = decodeResp(t, body).Data.(map[string]any)
+	if loginData["mustChangePassword"] != false {
+		t.Fatalf("改密后 mustChangePassword 期望 false，实际 %v", loginData["mustChangePassword"])
+	}
+	token, _ = loginData["token"].(string)
+	res, body = doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("改密后访问业务端点期望 HTTP 200，实际 %d（%s）", res.StatusCode, string(body))
+	}
+}

@@ -3,7 +3,14 @@
  */
 
 import { request, requestPage, type QueryParams } from './http';
-import type { PageData, ScanTask, TaskCreateInput, TaskProgress, TaskStatus } from '@/types/api';
+import type {
+  PageData,
+  ScanTask,
+  TaskCreateInput,
+  TaskCreateResult,
+  TaskProgress,
+  TaskStatus,
+} from '@/types/api';
 
 export interface TaskQuery extends QueryParams {
   page?: number;
@@ -30,9 +37,9 @@ export function getTaskProgress(id: string, signal?: AbortSignal): Promise<TaskP
   });
 }
 
-/** 发起扫描任务（参数缺省取后端 toml） */
-export function createTask(input: TaskCreateInput): Promise<{ taskId: string }> {
-  return request<{ taskId: string }>('/tasks', { method: 'POST', body: input });
+/** 发起扫描任务（单数据源同步返回 taskId；批量返回受理/跳过明细） */
+export function createTask(input: TaskCreateInput): Promise<TaskCreateResult> {
+  return request<TaskCreateResult>('/tasks', { method: 'POST', body: input });
 }
 
 /** 暂停并落检查点 */

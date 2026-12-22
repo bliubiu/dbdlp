@@ -21,7 +21,8 @@ type Deps struct {
 	ConfigDir       string
 	ReportOutDir    string // 报告输出目录默认值（已由 main 解析为绝对路径）
 	Listen          string // HTTP 监听地址
-	StaticDir       string // 前端静态资源目录
+	StaticDir       string // 前端静态资源目录（磁盘目录缺失时为空）
+	StaticEmbedded  bool   // 磁盘静态目录缺失、回退 go:embed 内嵌资源时为 true
 	HTTPServer      http.Handler
 	Store           port.Store
 	ScanSvc         *scan.Service

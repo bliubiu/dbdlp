@@ -168,7 +168,7 @@ func (c *Config) DefaultAlgorithm() port.Algorithm {
 	return port.AlgAES256GCM
 }
 
-// RulesFilePath 规则文件绝对路径（不存在时返回空，引擎回退内置规则）。
+// RulesFilePath 规则物料路径（兼容保留项，运行期不读取；规则真源为数据库 rule_definition 表）。
 func (c *Config) RulesFilePath() string {
 	if c.Engine.RulesFile == "" {
 		return ""
