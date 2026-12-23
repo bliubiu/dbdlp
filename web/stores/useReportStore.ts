@@ -104,7 +104,8 @@ export const useReportStore = create<ReportState>((set, get) => ({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      // 延迟释放对象地址，避免部分浏览器在点击后立即 revoke 导致下载启动延迟或中断。
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       set({ downloadingId: null, notice: '报告已开始下载，样例均为掩码值' });
     } catch (error) {
       const message = error instanceof ApiError ? error.message : '报告下载失败，请稍后重试';

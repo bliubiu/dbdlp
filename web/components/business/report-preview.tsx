@@ -23,6 +23,7 @@ import {
   Download,
   EyeOff,
   PanelTop,
+  Printer,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/primitives';
@@ -233,7 +234,7 @@ export function RiskListTable({
     return levels.includes(ui as 'high' | 'pending');
   });
 
-  const title = levels.includes('high') ? '高风险字段清单' : '待复核字段清单';
+  const title = `${levels.includes('high') ? '高风险字段清单' : '待复核字段清单'}（共 ${rows.length} 条）`;
 
   return (
     <Card>
@@ -263,7 +264,7 @@ export function RiskListTable({
             {rows.length === 0 ? (
               <TableEmptyRow colSpan={6} message="当前报告范围内没有该等级的字段" />
             ) : (
-              rows.slice(0, 50).map((item) => (
+              rows.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
                     {item.instanceId}
@@ -370,7 +371,7 @@ export function PrintToolbar({
       </Button>
       <div className="flex items-center gap-[var(--space-2)]">
         <Button variant="secondary" size="sm" onClick={onPrint}>
-          <Download size={16} aria-hidden="true" />
+          <Printer size={16} aria-hidden="true" />
           打印报告
         </Button>
         <Button size="sm" loading={downloading} onClick={onDownload}>

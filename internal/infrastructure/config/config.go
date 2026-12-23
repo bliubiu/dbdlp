@@ -7,18 +7,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"dbdlp/internal/domain/port"
 	"github.com/pelletier/go-toml/v2"
 )
 
-// Config 运行配置（与 docs/02 §8.2 全字段表对应）。
+// Config 运行配置：仅保留运行期真正生效的参数项（docs/02 §8.2）。
+// 加密算法不在配置中指定：密文载荷首字节为算法标签，解密自动按标签路由；
+// 新数据统一使用 AES-256-GCM（0x00）；密钥文件固定为 <配置目录>/.dbdlp/key（0600）。
 type Config struct {
-	App     AppConfig     `toml:"app"`
 	Log     LogConfig     `toml:"log"`
 	Storage StorageConfig `toml:"storage"`
-	Crypto  CryptoConfig  `toml:"crypto"`
 	Scan    ScanConfig    `toml:"scan"`
-	Engine  EngineConfig  `toml:"engine"`
 	Report  ReportConfig  `toml:"report"`
 	Web     WebConfig     `toml:"web"`
 	Notify  NotifyConfig  `toml:"notify"`
@@ -26,11 +24,6 @@ type Config struct {
 	ConfigDir string // 配置目录（密钥/规则基准路径）
 }
 
-type AppConfig struct {
-	Name     string `toml:"name"`
-	Env      string `toml:"env"`
-	Timezone string `toml:"timezone"`
-}
 type LogConfig struct {
 	Level         string `toml:"level"`
 	Dir           string `toml:"dir"`
@@ -39,46 +32,24 @@ type LogConfig struct {
 	FilePrefix    string `toml:"file_prefix"`
 }
 type StorageConfig struct {
-	Driver        string `toml:"driver"`
-	SQLitePath    string `toml:"sqlite_path"`
-	WAL           bool   `toml:"wal"`
-	BusyTimeoutMs int    `toml:"busy_timeout_ms"`
-	MaxOpenConns  int    `toml:"max_open_conns"`
-	PostgresDSN   string `toml:"postgres_dsn"`
-}
-type CryptoConfig struct {
-	DefaultAlgorithm string `toml:"default_algorithm"`
-	KeyFile          string `toml:"key_file"`
-	KeyFileMode      int    `toml:"key_file_mode"`
+	SQLitePath string `toml:"sqlite_path"`
 }
 type ScanConfig struct {
 	SampleRows      int    `toml:"sample_rows"`
 	BatchSize       int    `toml:"batch_size"`
 	Concurrency     int    `toml:"concurrency"`
 	BatchIntervalMs int    `toml:"batch_interval_ms"`
-	QueryTimeoutMs  int    `toml:"query_timeout_ms"`
 	TaskTimeoutMin  int    `toml:"task_timeout_min"`
 	MaxTextLen      int    `toml:"max_text_len"`
-	LargeTableRows  int64  `toml:"large_table_rows"`
-	SkipBinary      bool   `toml:"skip_binary"`
 	LowPeakWindow   string `toml:"low_peak_window"`
-	RetryMax        int    `toml:"retry_max"`
-}
-type EngineConfig struct {
-	RulesFile        string  `toml:"rules_file"`
-	DefaultThreshold float64 `toml:"default_threshold"`
-	EnableNER        bool    `toml:"enable_ner"`
 }
 type ReportConfig struct {
-	OutDir      string   `toml:"out_dir"`
-	Formats     []string `toml:"formats"`
-	MaskSamples bool     `toml:"mask_samples"`
+	OutDir string `toml:"out_dir"`
 }
 type WebConfig struct {
 	Enabled       bool   `toml:"enabled"`
 	Listen        string `toml:"listen"`
 	SessionTTLMin int    `toml:"session_ttl_min"`
-	StaticDir     string `toml:"static_dir"`
 }
 type NotifyConfig struct {
 	Enabled               bool   `toml:"enabled"`
@@ -90,14 +61,11 @@ type NotifyConfig struct {
 
 func defaults() Config {
 	return Config{
-		App:     AppConfig{Name: "dbdlp", Env: "prod", Timezone: "Local"},
 		Log:     LogConfig{Level: "INFO", Dir: "logs", Console: true, RetentionDays: 32, FilePrefix: "dbdlp"},
-		Storage: StorageConfig{Driver: "sqlite", SQLitePath: "data/dbdlp.db", WAL: true, BusyTimeoutMs: 5000, MaxOpenConns: 1},
-		Crypto:  CryptoConfig{DefaultAlgorithm: "aes256gcm", KeyFile: ".dbdlp/key", KeyFileMode: 384},
-		Scan:    ScanConfig{SampleRows: 20, BatchSize: 20, Concurrency: 1, BatchIntervalMs: 50, QueryTimeoutMs: 30000, TaskTimeoutMin: 120, MaxTextLen: 2000, LargeTableRows: 10000000, SkipBinary: true, LowPeakWindow: "22:00-06:00", RetryMax: 3},
-		Engine:  EngineConfig{RulesFile: "configs/rules.yaml", DefaultThreshold: 0.5, EnableNER: false},
-		Report:  ReportConfig{OutDir: "reports", Formats: []string{"excel", "html", "json"}, MaskSamples: true},
-		Web:     WebConfig{Enabled: true, Listen: "127.0.0.1:8080", SessionTTLMin: 480, StaticDir: "web/out"},
+		Storage: StorageConfig{SQLitePath: "data/dbdlp.db"},
+		Scan:    ScanConfig{SampleRows: 20, BatchSize: 20, Concurrency: 1, BatchIntervalMs: 50, TaskTimeoutMin: 120, MaxTextLen: 2000, LowPeakWindow: "22:00-06:00"},
+		Report:  ReportConfig{OutDir: "reports"},
+		Web:     WebConfig{Enabled: true, Listen: "127.0.0.1:8080", SessionTTLMin: 480},
 		Notify:  NotifyConfig{Enabled: false, WebhookURL: "", TimeoutMs: 5000},
 	}
 }
@@ -154,40 +122,8 @@ func (c *Config) validate() error {
 	if c.Scan.MaxTextLen < 1 || c.Scan.MaxTextLen > 65535 {
 		return fmt.Errorf("最大文本长度必须为 1~65535，当前：%d", c.Scan.MaxTextLen)
 	}
-	if c.Crypto.DefaultAlgorithm != "aes256gcm" && c.Crypto.DefaultAlgorithm != "sm4gcm" {
-		return fmt.Errorf("默认加密算法非法：%s（仅允许 aes256gcm/sm4gcm）", c.Crypto.DefaultAlgorithm)
-	}
-	if c.Storage.Driver != "sqlite" && c.Storage.Driver != "postgres" {
-		return fmt.Errorf("存储驱动非法：%s", c.Storage.Driver)
-	}
-	if c.Storage.Driver == "sqlite" && c.Storage.MaxOpenConns != 1 {
-		return fmt.Errorf("sqlite 存储 max_open_conns 必须为 1，当前：%d", c.Storage.MaxOpenConns)
-	}
 	if c.Web.Listen == "" {
 		return fmt.Errorf("web 监听地址不能为空")
 	}
 	return nil
-}
-
-// DefaultAlgorithm 返回 port.Algorithm。
-func (c *Config) DefaultAlgorithm() port.Algorithm {
-	if c.Crypto.DefaultAlgorithm == "sm4gcm" {
-		return port.AlgSM4GCM
-	}
-	return port.AlgAES256GCM
-}
-
-// RulesFilePath 规则物料路径（兼容保留项，运行期不读取；规则真源为数据库 rule_definition 表）。
-func (c *Config) RulesFilePath() string {
-	if c.Engine.RulesFile == "" {
-		return ""
-	}
-	p := c.Engine.RulesFile
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(c.ConfigDir, p)
-	}
-	if _, err := os.Stat(p); err != nil {
-		return ""
-	}
-	return p
 }

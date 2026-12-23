@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -54,24 +55,45 @@ func newServeCmd(d *Deps) *cobra.Command {
 				IdleTimeout:       120 * time.Second,
 			}
 
+			// 监听端口：默认 127.0.0.1 时同时监听 IPv6 回环 ::1。
+			// 浏览器访问 http://localhost:8080 会优先解析到 ::1，若只有 IPv4 监听，
+			// IPv6 连接被拒绝后需等待约 2 秒才回退 IPv4，表现为接口与报告下载明显变慢。
+			ln, lerr := net.Listen("tcp", addr)
+			if lerr != nil {
+				return fmt.Errorf("监听 %s 失败：%w", addr, lerr)
+			}
+			listeners := []net.Listener{ln}
+			if host, port, splitErr := net.SplitHostPort(addr); splitErr == nil && (host == "127.0.0.1" || host == "0.0.0.0") {
+				if ln6, err6 := net.Listen("tcp", net.JoinHostPort("::1", port)); err6 == nil {
+					listeners = append(listeners, ln6)
+				}
+			}
+
 			// 优雅停机：收到 SIGINT/SIGTERM 后先停止收新请求，再等在途请求结束。
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 
-			errCh := make(chan error, 1)
-			go func() {
-				cmd.Printf("控制台已启动：http://%s\n", addr)
-				if static != "" {
-					cmd.Printf("静态资源目录：%s\n", static)
-				} else if d.StaticEmbedded {
-					cmd.Printf("静态资源：内嵌（单文件模式，可用 --static-dir 指向磁盘目录覆盖）\n")
+			errCh := make(chan error, len(listeners))
+			for _, one := range listeners {
+				go func(l net.Listener) {
+					if err := srv.Serve(l); err != nil && !errors.Is(err, http.ErrServerClosed) {
+						errCh <- err
+						return
+					}
+					errCh <- nil
+				}(one)
+			}
+			cmd.Printf("控制台已启动：http://%s\n", addr)
+			if len(listeners) > 1 {
+				if _, port, splitErr := net.SplitHostPort(addr); splitErr == nil {
+					cmd.Printf("同时监听：http://%s\n", net.JoinHostPort("::1", port))
 				}
-				if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-					errCh <- err
-					return
-				}
-				errCh <- nil
-			}()
+			}
+			if static != "" {
+				cmd.Printf("静态资源目录：%s\n", static)
+			} else if d.StaticEmbedded {
+				cmd.Printf("静态资源：内嵌（单文件模式，可用 --static-dir 指向磁盘目录覆盖）\n")
+			}
 
 			select {
 			case err := <-errCh:

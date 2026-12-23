@@ -17,8 +17,20 @@ func TestDefaults(t *testing.T) {
 	if cfg.Scan.SampleRows != 20 {
 		t.Errorf("默认采样行数应为 20，got %d", cfg.Scan.SampleRows)
 	}
-	if cfg.Storage.Driver != "sqlite" || cfg.Storage.MaxOpenConns != 1 {
-		t.Errorf("默认存储应为 sqlite 单写者")
+	if cfg.Storage.SQLitePath != "data/dbdlp.db" {
+		t.Errorf("默认存储路径应为 data/dbdlp.db，got %s", cfg.Storage.SQLitePath)
+	}
+}
+
+func TestRemovedConfigSectionsRejected(t *testing.T) {
+	// [crypto] 等已移除的配置段不再接受：出现即按未识别字段终止启动。
+	dir := t.TempDir()
+	content := "[crypto]\ndefault_algorithm = \"aes256gcm\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "dbdlp.toml"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(dir); err == nil {
+		t.Errorf("[crypto] 配置段应被拒绝（加密算法按密文标签自动路由，无需配置）")
 	}
 }
 
@@ -28,7 +40,6 @@ func TestValidationErrors(t *testing.T) {
 		"small_ret":   "[log]\nretention_days = 10\n",
 		"sample_zero": "[scan]\nsample_rows = 0\n",
 		"concurrency": "[scan]\nconcurrency = 9\n",
-		"bad_alg":     "[crypto]\ndefault_algorithm = \"des\"\n",
 	}
 	for name, content := range cases {
 		dir := t.TempDir()

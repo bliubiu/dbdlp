@@ -17,7 +17,7 @@ web/out/*
 # 运行时数据（含加密库/密钥/日志/报告，禁止入库）
 data/
 logs/
-reports/
+/reports/
 .dbdlp/
 
 # Archify 评审回执（渲染 HTML 与候选保留入库）

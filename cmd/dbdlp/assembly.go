@@ -63,7 +63,7 @@ func NewApp(configDir string) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("初始化密钥失败：%w", err)
 	}
-	cipher, err := crypto.NewCipher(key, cfg.DefaultAlgorithm())
+	cipher, err := crypto.NewCipher(key, port.AlgAES256GCM)
 	if err != nil {
 		return nil, fmt.Errorf("构建加解密器失败：%w", err)
 	}
@@ -113,7 +113,7 @@ func NewApp(configDir string) (*App, error) {
 		scanSvc.SetNotifier(webhook.NewNotifier(cfg.Notify.WebhookURL, cfg.Notify.TimeoutMs,
 			cfg.Notify.HighFindingsThreshold, cfg.Notify.FailedTablesThreshold, logger))
 	}
-	dsSvc := datasource.NewService(st, driverFactory, cipher, cfg.DefaultAlgorithm(), logger)
+	dsSvc := datasource.NewService(st, driverFactory, cipher, port.AlgAES256GCM, logger)
 
 	// 控制台管理员引导：仅在提供环境变量且账号尚不存在时创建，已存在则不覆盖口令。
 	if err := bootstrapAdmin(st, logger); err != nil {
@@ -121,14 +121,13 @@ func NewApp(configDir string) (*App, error) {
 		return nil, err
 	}
 
-	// HTTP API 与前端静态资源托管（[web].enabled=false 时不装配）。
-	// 静态资源两级来源：磁盘 static_dir 存在时优先读磁盘（不重编译即可更新前端），
-	// 缺失时回退 go:embed 内嵌资源（单文件部署）。
+	// 前端静态资源目录固定为 <配置目录>/web/out（无需配置）；磁盘目录缺失时回退 go:embed 内嵌资源，
+	// 需要指向其他目录时可用 `serve --static-dir <目录>` 覆盖。
 	var httpHandler http.Handler
 	staticDir := ""
 	staticEmbedded := false
 	if cfg.Web.Enabled {
-		staticDir = resolveUnder(configDir, cfg.Web.StaticDir)
+		staticDir = resolveUnder(configDir, "web/out")
 		embedded := fs.FS(nil)
 		if info, err := os.Stat(staticDir); err != nil || !info.IsDir() {
 			staticDir = ""
@@ -152,14 +151,14 @@ func NewApp(configDir string) (*App, error) {
 			ConfigEcho: httpapi.ConfigEcho{
 				LogLevel:        cfg.Log.Level,
 				SampleRows:      cfg.Scan.SampleRows,
-				StorageDriver:   cfg.Storage.Driver,
-				CryptoAlgorithm: cfg.Crypto.DefaultAlgorithm,
+				StorageDriver:   "sqlite",
+				CryptoAlgorithm: "自动（按密文标签位路由）",
 				RetentionDays:   cfg.Log.RetentionDays,
 			},
 			StaticDir:        staticDir,
 			EmbeddedFS:       embedded,
 			Cipher:           cipher,
-			DefaultAlgorithm: cfg.DefaultAlgorithm(),
+			DefaultAlgorithm: port.AlgAES256GCM,
 			ReportOutDir:     reportOutDir,
 		})
 		if err != nil {
