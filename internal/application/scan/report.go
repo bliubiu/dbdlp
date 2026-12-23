@@ -39,7 +39,7 @@ func (s *Service) exportReport(ctx context.Context, taskID, dataSourceID, versio
 		bundle := port.ReportBundle{
 			Task:     port.ScanTask{ID: taskID, DataSourceID: dataSourceID, DataSourceName: instanceName, Status: port.TaskStatusDone, RuleVersion: version},
 			Findings: findings,
-			Rules:    rules,
+			Rules:    s.reportRules(ctx, taskID, version, rules),
 		}
 		path, err := r.Export(ctx, bundle, outDir)
 		if err != nil {
@@ -68,6 +68,30 @@ func (s *Service) exportReport(ctx context.Context, taskID, dataSourceID, versio
 			port.Field{Key: "文件", Value: path})
 	}
 	return nil
+}
+
+// reportRules 优先读取任务规则版本的完整快照，历史报告不受当前规则变更影响；
+// 快照缺失时回退到调用方传入或当前规则集。
+func (s *Service) reportRules(ctx context.Context, taskID, version string, fallback []port.Rule) []port.Rule {
+	if version != "" {
+		if snap, err := s.store.ListRulesByVersion(ctx, version); err != nil {
+			s.log(ctx, port.LevelWARN, "读取规则版本快照失败，回退到任务规则集",
+				port.Field{Key: "任务", Value: taskID},
+				port.Field{Key: "规则版本", Value: version},
+				port.Field{Key: "原因", Value: err.Error()})
+		} else if len(snap) > 0 {
+			return snap
+		}
+	}
+	if len(fallback) > 0 {
+		return fallback
+	}
+	if s.rulesLoader != nil {
+		if loaded, _, err := s.rulesLoader(); err == nil && len(loaded) > 0 {
+			return loaded
+		}
+	}
+	return fallback
 }
 
 // splitReportFormats 解析逗号分隔的报告格式列表（大小写不敏感，忽略空项）。

@@ -243,7 +243,11 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 
 	if reportFormat != "" && outDir != "" {
 		if allFindings, ferr := s.loadAllFindings(ctx, task.ID); ferr == nil {
-			if err := s.exportReport(ctx, task.ID, cfg.ID, version, allFindings, rules, reportFormat, outDir); err != nil {
+			reportVersion := task.RuleVersion
+			if reportVersion == "" {
+				reportVersion = version
+			}
+			if err := s.exportReport(ctx, task.ID, cfg.ID, reportVersion, allFindings, rules, reportFormat, outDir); err != nil {
 				return res, err
 			}
 		}

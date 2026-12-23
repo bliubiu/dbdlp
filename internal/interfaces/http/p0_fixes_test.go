@@ -224,3 +224,56 @@ func TestP0_数据源创建原子落库且切换方言触发重测(t *testing.T)
 		t.Fatalf("备注/启用状态更新未落库：%q enabled=%v", after.Remark, after.Enabled)
 	}
 }
+
+// TestP0_历史报告与历史规则接口按任务规则版本快照复现：
+// 当前规则变更后，历史任务的报告与历史版本规则查询仍返回任务当时保存的规则正文。
+func TestP0_历史报告与历史规则接口按任务规则版本快照复现(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	oldRules := []port.Rule{{
+		RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `^1[3-9]\d{9}$`,
+		Verifier: "mobile_segment", Threshold: 0.9,
+	}}
+	if err := env.store.SaveRuleSnapshot(ctx, "rules-old", oldRules); err != nil {
+		t.Fatalf("保存旧规则快照失败：%v", err)
+	}
+	if err := env.store.CreateTask(ctx, port.ScanTask{
+		ID: "task-old-rules", DataSourceID: "ds-1", Status: port.TaskStatusDone, RuleVersion: "rules-old", SampleRows: 20,
+	}); err != nil {
+		t.Fatalf("创建历史任务失败：%v", err)
+	}
+	env.server.rulesLoader = func() ([]port.Rule, string, error) {
+		return []port.Rule{{
+			RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `^999\d+$`,
+			Verifier: "luhn", Threshold: 0.1,
+		}}, "rules-new", nil
+	}
+
+	bundle, err := env.server.buildReportBundle(httptest.NewRequest(http.MethodGet, "/api/v1/reports", nil), "task-old-rules")
+	if err != nil {
+		t.Fatalf("组装历史报告失败：%v", err)
+	}
+	if len(bundle.Rules) != 1 || bundle.Rules[0].Regex != oldRules[0].Regex ||
+		bundle.Rules[0].Verifier != "mobile_segment" || bundle.Rules[0].Threshold != 0.9 {
+		t.Fatalf("历史报告应使用任务规则版本快照，实际 %+v", bundle.Rules)
+	}
+
+	token := env.login(t)
+	res, body := doRequest(t, env.handler, http.MethodGet, "/api/v1/rules?version=rules-old", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("查询历史规则期望 HTTP 200，实际 %d（%s）", res.StatusCode, string(body))
+	}
+	resp := decodeResp(t, body)
+	if resp.Code != CodeOK {
+		t.Fatalf("查询历史规则失败：%s", string(body))
+	}
+	data, _ := resp.Data.(map[string]any)
+	items, _ := data["rules"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("历史规则应返回 1 条，实际 %v（%s）", data["rules"], string(body))
+	}
+	got, _ := items[0].(map[string]any)
+	if got["regex"] != oldRules[0].Regex || got["verifier"] != "mobile_segment" || got["threshold"] != float64(0.9) {
+		t.Fatalf("历史规则接口应返回快照正文，实际 %v（%s）", got, string(body))
+	}
+}

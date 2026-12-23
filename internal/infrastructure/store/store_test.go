@@ -123,9 +123,34 @@ func TestCheckpointAndRuleSnapshot(t *testing.T) {
 		t.Fatalf("断点不匹配: %+v", pending)
 	}
 
-	rules := []port.Rule{{RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `\d+`, Threshold: 0.5}}
+	rules := []port.Rule{
+		{RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `1[3-9]\d{9}`, Verifier: "mobile_segment", Threshold: 0.9,
+			Bytescan: port.BytescanSpec{MinLen: 11, MaxLen: 11, DigitsOnly: true, PrefixBytes: []string{"1"}}},
+		{RuleID: "PERSON_NAME", SensitiveType: "PERSON_NAME", Enabled: false, Custom: true, Regex: `[\p{Han}]{2,4}`, Threshold: 0.6,
+			Dictionary: []string{"张三", "李四"}, DictKind: "person"},
+	}
 	if err := s.SaveRuleSnapshot(ctx, "v1", rules); err != nil {
 		t.Fatalf("SaveRuleSnapshot: %v", err)
+	}
+	got, err := s.ListRulesByVersion(ctx, "v1")
+	if err != nil {
+		t.Fatalf("ListRulesByVersion: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("规则快照行数应为 2，实际 %d", len(got))
+	}
+	byID := map[string]port.Rule{}
+	for _, r := range got {
+		byID[r.RuleID] = r
+	}
+	phone := byID["MOBILE_PHONE"]
+	if phone.Regex != rules[0].Regex || phone.RegexDigest == "" || phone.Verifier != "mobile_segment" ||
+		phone.Threshold != 0.9 || !phone.Enabled || !phone.Bytescan.DigitsOnly || phone.Bytescan.MaxLen != 11 || len(phone.Bytescan.PrefixBytes) != 1 {
+		t.Fatalf("手机号规则快照正文未完整还原：%+v", phone)
+	}
+	person := byID["PERSON_NAME"]
+	if person.Regex != rules[1].Regex || person.Custom != true || person.Enabled || person.DictKind != "person" || len(person.Dictionary) != 2 {
+		t.Fatalf("人名规则快照正文未完整还原：%+v", person)
 	}
 }
 

@@ -210,6 +210,24 @@ func bytescanDigest(b port.BytescanSpec) string {
 	return fmt.Sprintf("%d-%d-%t-%s", b.MinLen, b.MaxLen, b.DigitsOnly, strings.Join(prefixes, ","))
 }
 
+// SnapshotHasFullBody 判断规则快照是否包含可复现的规则正文：
+// 新快照同时保存 regex 与 regex_digest 且摘要一致；旧版仅存摘要的快照正文为空、摘要不匹配。
+func SnapshotHasFullBody(rules []port.Rule) bool {
+	if len(rules) == 0 {
+		return false
+	}
+	for _, r := range rules {
+		if r.RegexDigest == "" {
+			continue
+		}
+		sum := sha256.Sum256([]byte(r.Regex))
+		if hex.EncodeToString(sum[:]) != r.RegexDigest {
+			return false
+		}
+	}
+	return true
+}
+
 // Validate 校验规则集：rule_id 唯一、正则可编译、校验器已注册、词典类型合法。
 func Validate(rules []port.Rule) error {
 	seen := map[string]bool{}
@@ -297,7 +315,7 @@ func ParseYAMLFile(data []byte) ([]port.Rule, []string, map[string][]string, err
 }
 
 // MarshalYAMLFile 将规则集序列化为 rules.yaml 物料文本；hints 为列名关键词映射
-//（nil/空时写出内置默认，保证物料自包含）。
+// （nil/空时写出内置默认，保证物料自包含）。
 func MarshalYAMLFile(rules []port.Rule, hints map[string][]string) ([]byte, error) {
 	f := yamlFile{Version: "1.0.0", Globals: yamlGlobals{DefaultThreshold: defaultThreshold}}
 	if len(hints) == 0 {

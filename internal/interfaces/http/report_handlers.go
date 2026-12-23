@@ -9,11 +9,12 @@ import (
 
 	"dbdlp/internal/application"
 	"dbdlp/internal/domain/port"
+	domainrule "dbdlp/internal/domain/rule"
 )
 
 // 本文件实现规则、报告、仪表盘、审计日志与配置只读回显端点。
 
-// handleListRules 规则清单：当前版本返回完整规则，指定历史版本返回快照摘要。
+// handleListRules 规则清单：当前版本返回完整规则，指定历史版本返回快照（含正文；旧快照仅摘要）。
 func (s *Server) handleListRules(w http.ResponseWriter, r *http.Request) {
 	version := strings.TrimSpace(r.URL.Query().Get("version"))
 	if s.rulesLoader == nil {
@@ -34,7 +35,7 @@ func (s *Server) handleListRules(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// 历史版本：快照表只落正则摘要，不落正则正文。
+	// 历史版本：新快照含完整规则正文；旧快照仅含正则摘要时按摘要回显。
 	snap, serr := s.store.ListRulesByVersion(r.Context(), version)
 	if serr != nil {
 		writeAPIError(w, errInternal("查询规则版本快照失败"))
@@ -44,10 +45,17 @@ func (s *Server) handleListRules(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errNotFound("指定的规则版本快照不存在"))
 		return
 	}
+	if domainrule.SnapshotHasFullBody(snap) {
+		writeData(w, map[string]any{
+			"version": version,
+			"rules":   newRuleViews(snap),
+		})
+		return
+	}
 	writeDataMessage(w, map[string]any{
 		"version": version,
 		"rules":   newRuleViews(snap),
-	}, "历史规则版本仅保留正则摘要（regexDigest），正则正文不入库")
+	}, "历史规则版本为旧版快照，仅保留正则摘要（regexDigest），正则正文不可还原")
 }
 
 // handleListRuleSnapshots 规则版本快照列表。
@@ -281,8 +289,18 @@ func (s *Server) buildReportBundle(r *http.Request, taskID string) (port.ReportB
 	if cerr != nil {
 		return port.ReportBundle{}, errInternal("读取断点记录失败")
 	}
+	// 优先使用任务规则版本快照，保证历史报告按当时规则复现，不受当前规则变更影响。
 	var rules []port.Rule
-	if s.rulesLoader != nil {
+	if t.RuleVersion != "" {
+		snap, serr := s.store.ListRulesByVersion(r.Context(), t.RuleVersion)
+		if serr != nil {
+			return port.ReportBundle{}, errInternal("读取规则版本快照失败")
+		}
+		if len(snap) > 0 {
+			rules = snap
+		}
+	}
+	if len(rules) == 0 && s.rulesLoader != nil {
 		loaded, _, lerr := s.rulesLoader()
 		if lerr != nil {
 			return port.ReportBundle{}, errRuleLoad("加载规则失败：" + lerr.Error())

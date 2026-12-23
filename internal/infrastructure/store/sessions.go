@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"dbdlp/internal/domain/port"
@@ -18,16 +19,32 @@ func (s *SQLiteStore) SaveRuleSnapshot(ctx context.Context, version string, rule
 		return err
 	}
 	for _, r := range rules {
-		// regex_digest 只存摘要，不落原始正则（对齐 DDL 列语义）
+		// regex_digest 保留摘要用于校验；regex/bytescan/dictionary 落正文，保证历史报告按版本复现。
 		sum := sha256.Sum256([]byte(r.Regex))
 		digest := hex.EncodeToString(sum[:])
-		_, err := tx.ExecContext(ctx, `INSERT INTO rule_snapshot
-			(id,rule_version,rule_id,sensitive_type,enabled,custom,regex_digest,verifier,threshold,created_at,updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?)
+		bs, err := marshalRuleBytescan(r)
+		if err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		dict := r.Dictionary
+		if dict == nil {
+			dict = []string{}
+		}
+		dictJSON, err := json.Marshal(dict)
+		if err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO rule_snapshot
+			(id,rule_version,rule_id,sensitive_type,enabled,custom,regex,regex_digest,verifier,threshold,bytescan,dictionary,dict_kind,created_at,updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(rule_version,rule_id) DO UPDATE SET
 				sensitive_type=excluded.sensitive_type,enabled=excluded.enabled,custom=excluded.custom,
-				regex_digest=excluded.regex_digest,verifier=excluded.verifier,threshold=excluded.threshold,updated_at=excluded.updated_at`,
-			newID(), version, r.RuleID, r.SensitiveType, boolToInt(r.Enabled), boolToInt(r.Custom), digest, r.Verifier, r.Threshold, nowText(), nowText())
+				regex=excluded.regex,regex_digest=excluded.regex_digest,verifier=excluded.verifier,threshold=excluded.threshold,
+				bytescan=excluded.bytescan,dictionary=excluded.dictionary,dict_kind=excluded.dict_kind,updated_at=excluded.updated_at`,
+			newID(), version, r.RuleID, r.SensitiveType, boolToInt(r.Enabled), boolToInt(r.Custom),
+			r.Regex, digest, r.Verifier, r.Threshold, string(bs), string(dictJSON), nullIfEmpty(r.DictKind), nowText(), nowText())
 		if err != nil {
 			_ = tx.Rollback()
 			return err

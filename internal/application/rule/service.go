@@ -59,7 +59,8 @@ func (s *Service) Load(ctx context.Context) ([]port.Rule, string, error) {
 		rules[i].Version = version
 	}
 	snap, serr := s.store.ListRulesByVersion(ctx, version)
-	if serr == nil && len(snap) == 0 {
+	if serr == nil && !domainrule.SnapshotHasFullBody(snap) {
+		// 新版本或旧版仅摘要快照补写正文，保证历史报告与规则版本可复现。
 		_ = s.store.SaveRuleSnapshot(ctx, version, rules)
 	}
 	if hints, herr := s.store.ListColumnKeywords(ctx); herr == nil {

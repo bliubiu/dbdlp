@@ -109,7 +109,11 @@ func (s *Service) resumeImpl(ctx context.Context, run *serviceRun, taskID, repor
 
 	if reportFormat != "" && outDir != "" {
 		if findings, ferr := s.loadAllFindings(ctx, taskID); ferr == nil {
-			if err := s.exportReport(ctx, taskID, env.cfg.ID, env.ver, findings, env.rules, reportFormat, outDir); err != nil {
+			reportVersion := task.RuleVersion
+			if reportVersion == "" {
+				reportVersion = env.ver
+			}
+			if err := s.exportReport(ctx, taskID, env.cfg.ID, reportVersion, findings, env.rules, reportFormat, outDir); err != nil {
 				return res, err
 			}
 		}

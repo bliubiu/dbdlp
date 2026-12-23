@@ -136,7 +136,7 @@ type Store interface {
 	SaveRuleSnapshot(ctx context.Context, version string, rules []Rule) error
 	// ListRuleSnapshots 分页列出规则版本快照摘要。
 	ListRuleSnapshots(ctx context.Context, p Pagination) (Page[RuleSnapshot], error)
-	// ListRulesByVersion 读取指定规则版本的快照行（仅摘要，正文不落库）。
+	// ListRulesByVersion 读取指定规则版本的完整快照（含规则正文；旧数据仅含摘要时正文为空）。
 	ListRulesByVersion(ctx context.Context, version string) ([]Rule, error)
 	// 列名关键词映射（列名吻合度判定的可配置真源，空表表示使用内置默认）
 	ListColumnKeywords(ctx context.Context) (map[string][]string, error)

@@ -53,6 +53,13 @@ func (s *SQLiteStore) ListRuleDefinitions(ctx context.Context) ([]port.Rule, err
 	return out, rows.Err()
 }
 
+func marshalRuleBytescan(r port.Rule) ([]byte, error) {
+	return json.Marshal(ruleBytescan{
+		MinLen: r.Bytescan.MinLen, MaxLen: r.Bytescan.MaxLen,
+		DigitsOnly: r.Bytescan.DigitsOnly, PrefixBytes: r.Bytescan.PrefixBytes,
+	})
+}
+
 func (s *SQLiteStore) UpsertRuleDefinitions(ctx context.Context, rules []port.Rule) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -60,10 +67,7 @@ func (s *SQLiteStore) UpsertRuleDefinitions(ctx context.Context, rules []port.Ru
 	}
 	now := nowText()
 	for _, r := range rules {
-		bs, err := json.Marshal(ruleBytescan{
-			MinLen: r.Bytescan.MinLen, MaxLen: r.Bytescan.MaxLen,
-			DigitsOnly: r.Bytescan.DigitsOnly, PrefixBytes: r.Bytescan.PrefixBytes,
-		})
+		bs, err := marshalRuleBytescan(r)
 		if err != nil {
 			_ = tx.Rollback()
 			return err

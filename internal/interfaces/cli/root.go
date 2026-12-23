@@ -241,11 +241,20 @@ func newReportCmd(d *Deps) *cobra.Command {
 					break
 				}
 			}
-			rules, version, err := d.RulesLoader()
-			if err != nil {
-				return fmt.Errorf("加载规则失败：%w", err)
+			// 优先读取任务规则版本快照，保证历史报告按当时规则复现。
+			var rules []port.Rule
+			if task.RuleVersion != "" {
+				if snap, serr := d.Store.ListRulesByVersion(ctx, task.RuleVersion); serr == nil && len(snap) > 0 {
+					rules = snap
+				}
 			}
-			_ = version
+			if len(rules) == 0 {
+				loaded, _, lerr := d.RulesLoader()
+				if lerr != nil {
+					return fmt.Errorf("加载规则失败：%w", lerr)
+				}
+				rules = loaded
+			}
 			// 实例名优先取实例名称（display_name），为空再回退实例标识。
 			if ds, derr := d.Store.GetDataSource(ctx, task.DataSourceID); derr == nil {
 				if n := strings.TrimSpace(ds.DisplayName); n != "" {

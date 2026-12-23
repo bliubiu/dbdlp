@@ -395,3 +395,50 @@ func TestP0_任务与报告使用可读实例名(t *testing.T) {
 		t.Fatalf("报告不应展示内部实例标识 raw-ds-name")
 	}
 }
+
+// TestP0_导出报告优先使用任务规则版本快照：当前规则变更不得改写历史任务报告中的规则清单。
+func TestP0_导出报告优先使用任务规则版本快照(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.NewSQLiteStore(filepath.Join(t.TempDir(), "meta.db"))
+	if err != nil {
+		t.Fatalf("打开元数据库：%v", err)
+	}
+	defer st.Close()
+	seedDataSource(t, st, "ds-report", setupTwoTableDB(t))
+	oldRules := []port.Rule{{
+		RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `^1[3-9]\d{9}$`,
+		Verifier: "mobile_segment", Threshold: 0.9,
+	}}
+	if err := st.SaveRuleSnapshot(ctx, "ver-old", oldRules); err != nil {
+		t.Fatalf("保存规则快照失败：%v", err)
+	}
+	svc := newP0Service(t, st, &noPKDriver{Driver: mustSQLiteDriver(t)})
+	newRules := []port.Rule{{
+		RuleID: "MOBILE_PHONE", SensitiveType: "MOBILE_PHONE", Enabled: true, Regex: `^999\d+$`,
+		Verifier: "luhn", Threshold: 0.1,
+	}}
+	outDir := filepath.Join(t.TempDir(), "reports")
+	if err := svc.exportReport(ctx, "task-old", "ds-report", "ver-old", nil, newRules, "html", outDir); err != nil {
+		t.Fatalf("导出历史报告失败：%v", err)
+	}
+	files, err := filepath.Glob(filepath.Join(outDir, "*.html"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("应生成 1 份 HTML 报告，实际 %v（%v）", files, err)
+	}
+	raw, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatalf("读取报告失败：%v", err)
+	}
+	if !strings.Contains(string(raw), "mobile_segment") || !strings.Contains(string(raw), "0.90") || strings.Contains(string(raw), "luhn") {
+		t.Fatalf("历史报告应输出任务规则版本快照而非当前规则")
+	}
+}
+
+func mustSQLiteDriver(t *testing.T) port.Driver {
+	t.Helper()
+	d, err := dsdriver.NewDriver(port.DialectSQLite)
+	if err != nil {
+		t.Fatalf("构造 SQLite 驱动失败：%v", err)
+	}
+	return d
+}

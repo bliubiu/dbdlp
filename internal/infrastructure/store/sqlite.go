@@ -76,8 +76,10 @@ CREATE INDEX IF NOT EXISTS idx_hit_task ON finding_hit(task_id);
 CREATE INDEX IF NOT EXISTS idx_hit_rule ON finding_hit(rule_id);
 CREATE TABLE IF NOT EXISTS rule_snapshot (
     id TEXT PRIMARY KEY, rule_version TEXT NOT NULL, rule_id TEXT NOT NULL, sensitive_type TEXT NOT NULL,
-    enabled INTEGER NOT NULL DEFAULT 1, custom INTEGER NOT NULL DEFAULT 0, regex_digest TEXT, verifier TEXT,
-    threshold REAL NOT NULL DEFAULT 0.5, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(rule_version, rule_id));
+    enabled INTEGER NOT NULL DEFAULT 1, custom INTEGER NOT NULL DEFAULT 0, regex TEXT NOT NULL DEFAULT '',
+    regex_digest TEXT, verifier TEXT, threshold REAL NOT NULL DEFAULT 0.5,
+    bytescan TEXT NOT NULL DEFAULT '{}', dictionary TEXT NOT NULL DEFAULT '[]', dict_kind TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(rule_version, rule_id));
 CREATE TABLE IF NOT EXISTS review_record (
     id TEXT PRIMARY KEY, finding_id TEXT NOT NULL, reviewer TEXT NOT NULL, conclusion TEXT NOT NULL, comment TEXT, reviewed_at TEXT NOT NULL,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -159,6 +161,16 @@ func (s *SQLiteStore) Migrate(ctx context.Context) error {
 	}
 	if err := s.ensureColumn(ctx, "data_source", "display_name", "TEXT"); err != nil {
 		return err
+	}
+	for _, col := range []struct{ name, def string }{
+		{"regex", "TEXT NOT NULL DEFAULT ''"},
+		{"bytescan", "TEXT NOT NULL DEFAULT '{}'"},
+		{"dictionary", "TEXT NOT NULL DEFAULT '[]'"},
+		{"dict_kind", "TEXT"},
+	} {
+		if err := s.ensureColumn(ctx, "rule_snapshot", col.name, col.def); err != nil {
+			return err
+		}
 	}
 	return nil
 }

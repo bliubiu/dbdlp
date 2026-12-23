@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 
 	"dbdlp/internal/domain/port"
@@ -34,9 +35,9 @@ func (s *SQLiteStore) ListRuleSnapshots(ctx context.Context, p port.Pagination) 
 	return port.Page[port.RuleSnapshot]{Items: items, Total: total, Page: p.Page, Limit: limit, HasMore: offset+int64(len(items)) < total}, nil
 }
 
-// ListRulesByVersion 读取指定规则版本的快照行（快照表只存正则摘要，不存正则正文）。
+// ListRulesByVersion 读取指定规则版本的完整快照（含正则/字节扫描/词典正文；旧数据仅摘要时正文为空）。
 func (s *SQLiteStore) ListRulesByVersion(ctx context.Context, version string) ([]port.Rule, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT rule_id,sensitive_type,enabled,custom,regex_digest,verifier,threshold
+	rows, err := s.db.QueryContext(ctx, `SELECT rule_id,sensitive_type,enabled,custom,regex,regex_digest,verifier,threshold,bytescan,dictionary,dict_kind
 		FROM rule_snapshot WHERE rule_version=? ORDER BY rule_id`, version)
 	if err != nil {
 		return nil, err
@@ -45,18 +46,31 @@ func (s *SQLiteStore) ListRulesByVersion(ctx context.Context, version string) ([
 	var out []port.Rule
 	for rows.Next() {
 		var r port.Rule
-		var digest sql.NullString
+		var digest, verifier, dictKind sql.NullString
 		var enabled, custom int
-		if err := rows.Scan(&r.RuleID, &r.SensitiveType, &enabled, &custom, &digest, &r.Verifier, &r.Threshold); err != nil {
+		var bsJSON, dictJSON string
+		if err := rows.Scan(&r.RuleID, &r.SensitiveType, &enabled, &custom, &r.Regex, &digest,
+			&verifier, &r.Threshold, &bsJSON, &dictJSON, &dictKind); err != nil {
 			return nil, err
 		}
 		r.Enabled = enabled != 0
 		r.Custom = custom != 0
 		r.RegexDigest = digest.String
+		r.Verifier = verifier.String
+		r.DictKind = dictKind.String
+		var bs ruleBytescan
+		if err := json.Unmarshal([]byte(bsJSON), &bs); err != nil {
+			return nil, err
+		}
+		r.Bytescan = port.BytescanSpec{MinLen: bs.MinLen, MaxLen: bs.MaxLen, DigitsOnly: bs.DigitsOnly, PrefixBytes: bs.PrefixBytes}
+		r.Dictionary = []string{}
+		if err := json.Unmarshal([]byte(dictJSON), &r.Dictionary); err != nil {
+			return nil, err
+		}
 		r.Version = version
 		out = append(out, r)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // ListReports 分页列出报告产物。
