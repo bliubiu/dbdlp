@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"net/http"
 	"strings"
@@ -119,14 +120,17 @@ func (s *Server) checkNameFree(r *http.Request, name string) error {
 	return nil
 }
 
-// applyRemarkAndEnabled 补写备注与启用状态（不改动凭据字段）。
-func (s *Server) applyRemarkAndEnabled(ctx context.Context, id, remark string, enabled *bool) error {
-	if remark == "" && enabled == nil {
+// applyDisplayNameRemarkEnabled 补写实例名称、备注与启用状态（不改动凭据字段）。
+func (s *Server) applyDisplayNameRemarkEnabled(ctx context.Context, id, displayName, remark string, enabled *bool) error {
+	if displayName == "" && remark == "" && enabled == nil {
 		return nil
 	}
 	ds, err := s.store.GetDataSource(ctx, id)
 	if err != nil {
 		return err
+	}
+	if displayName != "" {
+		ds.DisplayName = displayName
 	}
 	if remark != "" {
 		ds.Remark = remark
@@ -135,6 +139,22 @@ func (s *Server) applyRemarkAndEnabled(ctx context.Context, id, remark string, e
 		ds.Enabled = *enabled
 	}
 	return s.store.UpdateDataSource(ctx, ds)
+}
+
+// generateInstanceName 自动生成唯一实例标识（ds- + 8 位随机十六进制），查重防碰撞。
+func (s *Server) generateInstanceName(r *http.Request) (string, error) {
+	for range 5 {
+		var b [4]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return "", err
+		}
+		name := fmt.Sprintf("ds-%x", b)
+		existing, err := s.store.GetDataSourceByName(r.Context(), name)
+		if err != nil || existing.ID == "" {
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("连续生成重复实例标识")
 }
 
 // encryptPlain 加密明文；空串原样返回（与 datasource.Service 口径一致）。

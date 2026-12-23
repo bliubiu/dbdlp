@@ -11,10 +11,10 @@ import (
 
 func (s *SQLiteStore) CreateDataSource(ctx context.Context, d port.DataSource) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO data_source
-		(id,name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,include_schemas,exclude_tables,exclude_columns,
+		(id,name,display_name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,include_schemas,exclude_tables,exclude_columns,
 		 conn_max_open,conn_max_idle,conn_timeout_ms,query_timeout_ms,last_test_at,last_test_ok,enabled,remark,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		d.ID, d.Name, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		d.ID, d.Name, d.DisplayName, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
 		d.IncludeSchemas, d.ExcludeTables, d.ExcludeColumns, d.ConnMaxOpen, d.ConnMaxIdle, d.ConnTimeoutMs, d.QueryTimeoutMs,
 		d.LastTestAt, boolToInt(d.LastTestOk), boolToInt(d.Enabled), d.Remark, nowText(), nowText())
 	return err
@@ -22,10 +22,10 @@ func (s *SQLiteStore) CreateDataSource(ctx context.Context, d port.DataSource) e
 
 func (s *SQLiteStore) UpdateDataSource(ctx context.Context, d port.DataSource) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE data_source SET
-		name=?,dialect=?,host_enc=?,port=?,service_name=?,username=?,password_enc=?,dsn_enc=?,include_schemas=?,exclude_tables=?,exclude_columns=?,
+		name=?,display_name=?,dialect=?,host_enc=?,port=?,service_name=?,username=?,password_enc=?,dsn_enc=?,include_schemas=?,exclude_tables=?,exclude_columns=?,
 		conn_max_open=?,conn_max_idle=?,conn_timeout_ms=?,query_timeout_ms=?,last_test_at=?,last_test_ok=?,enabled=?,remark=?,updated_at=?
 		WHERE id=? AND deleted_at IS NULL`,
-		d.Name, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
+		d.Name, d.DisplayName, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
 		d.IncludeSchemas, d.ExcludeTables, d.ExcludeColumns, d.ConnMaxOpen, d.ConnMaxIdle, d.ConnTimeoutMs, d.QueryTimeoutMs,
 		d.LastTestAt, boolToInt(d.LastTestOk), boolToInt(d.Enabled), d.Remark, nowText(), d.ID)
 	return err
@@ -37,14 +37,14 @@ func (s *SQLiteStore) DeleteDataSource(ctx context.Context, id string) error {
 }
 
 func (s *SQLiteStore) GetDataSource(ctx context.Context, id string) (port.DataSource, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
+	row := s.db.QueryRowContext(ctx, `SELECT id,name,COALESCE(display_name,''),dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
 		include_schemas,exclude_tables,exclude_columns,conn_max_open,conn_max_idle,conn_timeout_ms,query_timeout_ms,
 		last_test_at,last_test_ok,enabled,remark,created_at,updated_at,deleted_at FROM data_source WHERE id=? AND deleted_at IS NULL`, id)
 	return scanDataSource(row)
 }
 
 func (s *SQLiteStore) ListDataSourceNames(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name FROM data_source WHERE deleted_at IS NULL`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(NULLIF(display_name,''),name) FROM data_source WHERE deleted_at IS NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -68,8 +68,8 @@ func (s *SQLiteStore) ListDataSources(ctx context.Context, f port.DataSourceFilt
 		args = append(args, string(f.Dialect))
 	}
 	if f.Keyword != "" {
-		where += " AND name LIKE ?"
-		args = append(args, "%"+f.Keyword+"%")
+		where += " AND (name LIKE ? OR COALESCE(display_name,'') LIKE ?)"
+		args = append(args, "%"+f.Keyword+"%", "%"+f.Keyword+"%")
 	}
 	var total int64
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM data_source "+where, args...).Scan(&total); err != nil {
@@ -77,7 +77,7 @@ func (s *SQLiteStore) ListDataSources(ctx context.Context, f port.DataSourceFilt
 	}
 	limit, offset := pageLimitOffset(f.Page, f.Limit)
 	args = append(args, limit, offset)
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name,COALESCE(display_name,''),dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
 		include_schemas,exclude_tables,exclude_columns,conn_max_open,conn_max_idle,conn_timeout_ms,query_timeout_ms,
 		last_test_at,last_test_ok,enabled,remark,created_at,updated_at,deleted_at FROM data_source `+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, args...)
 	if err != nil {
@@ -102,10 +102,10 @@ func (s *SQLiteStore) BatchCreateDataSources(ctx context.Context, items []port.D
 	}
 	for _, d := range items {
 		_, err := tx.ExecContext(ctx, `INSERT INTO data_source
-			(id,name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,include_schemas,exclude_tables,exclude_columns,
+			(id,name,display_name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,include_schemas,exclude_tables,exclude_columns,
 			 conn_max_open,conn_max_idle,conn_timeout_ms,query_timeout_ms,enabled,remark,created_at,updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			d.ID, d.Name, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			d.ID, d.Name, d.DisplayName, string(d.Dialect), d.HostEnc, d.Port, d.ServiceName, d.Username, d.PasswordEnc, d.DSNEnc,
 			d.IncludeSchemas, d.ExcludeTables, d.ExcludeColumns, d.ConnMaxOpen, d.ConnMaxIdle, d.ConnTimeoutMs, d.QueryTimeoutMs,
 			boolToInt(d.Enabled), d.Remark, nowText(), nowText())
 		if err != nil {
@@ -120,7 +120,7 @@ func scanDataSource(row *sql.Row) (port.DataSource, error) {
 	var d port.DataSource
 	var dialect, deleted, lta sql.NullString
 	var lto int
-	if err := row.Scan(&d.ID, &d.Name, &dialect, &d.HostEnc, &d.Port, &d.ServiceName, &d.Username, &d.PasswordEnc, &d.DSNEnc,
+	if err := row.Scan(&d.ID, &d.Name, &d.DisplayName, &dialect, &d.HostEnc, &d.Port, &d.ServiceName, &d.Username, &d.PasswordEnc, &d.DSNEnc,
 		&d.IncludeSchemas, &d.ExcludeTables, &d.ExcludeColumns, &d.ConnMaxOpen, &d.ConnMaxIdle, &d.ConnTimeoutMs, &d.QueryTimeoutMs,
 		&lta, &lto, &d.Enabled, &d.Remark, &d.CreatedAt, &d.UpdatedAt, &deleted); err != nil {
 		return port.DataSource{}, err
@@ -135,7 +135,7 @@ func scanDataSourceFromRows(rows *sql.Rows) (port.DataSource, error) {
 	var d port.DataSource
 	var dialect, deleted, lta sql.NullString
 	var lto int
-	if err := rows.Scan(&d.ID, &d.Name, &dialect, &d.HostEnc, &d.Port, &d.ServiceName, &d.Username, &d.PasswordEnc, &d.DSNEnc,
+	if err := rows.Scan(&d.ID, &d.Name, &d.DisplayName, &dialect, &d.HostEnc, &d.Port, &d.ServiceName, &d.Username, &d.PasswordEnc, &d.DSNEnc,
 		&d.IncludeSchemas, &d.ExcludeTables, &d.ExcludeColumns, &d.ConnMaxOpen, &d.ConnMaxIdle, &d.ConnTimeoutMs, &d.QueryTimeoutMs,
 		&lta, &lto, &d.Enabled, &d.Remark, &d.CreatedAt, &d.UpdatedAt, &deleted); err != nil {
 		return port.DataSource{}, err

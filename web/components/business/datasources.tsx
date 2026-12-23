@@ -76,7 +76,7 @@ export function DataSourceFilterBar({
             htmlFor="ds-keyword"
             className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
-            实例标识 / 主机关键字
+            实例名称 / 主机关键字
           </label>
           <Input
             id="ds-keyword"
@@ -218,7 +218,7 @@ export function ConfirmDeleteDialog({
         <DialogHeader>
           <DialogTitle>确认删除数据源</DialogTitle>
           <DialogDescription>
-            将软删除数据源「{target?.name ?? ''}」。该操作不删除后端存储库中的历史台账记录，
+            将软删除数据源「{target?.displayName ?? ''}」。该操作不删除后端存储库中的历史台账记录，
             但存在运行中任务时服务端会拒绝并给出中文提示。
           </DialogDescription>
         </DialogHeader>
@@ -281,18 +281,19 @@ export function DataSourceTable({
           <Checkbox
             checked={selected.includes(row.original.id)}
             onCheckedChange={() => onToggle(row.original.id)}
-            aria-label={`选择数据源 ${row.original.name}`}
+            aria-label={`选择数据源 ${row.original.displayName}`}
           />
         ),
       }),
-      columnHelper.accessor('name', {
-        header: '实例标识',
+      columnHelper.accessor('displayName', {
+        header: '实例名称',
         cell: ({ row }) => (
           <Link
             href={`/datasources/${row.original.id}/edit`}
-            className="font-[var(--font-mono)] text-[var(--fg)] underline-offset-2 hover:underline"
+            className="text-[var(--fg)] underline-offset-2 hover:underline"
+            title={`实例标识：${row.original.displayName}`}
           >
-            {row.original.name}
+            {row.original.displayName}
           </Link>
         ),
       }),
@@ -339,31 +340,31 @@ export function DataSourceTable({
         header: '操作',
         cell: ({ row }) => (
           <div className="flex items-center justify-end gap-[var(--space-1)]">
-            <HintTooltip content={`对 ${row.original.name} 执行只读连接测试`}>
+            <HintTooltip content={`对 ${row.original.displayName} 执行只读连接测试`}>
               <Button
                 variant="ghost"
                 size="icon"
                 loading={testing[row.original.id]}
                 onClick={() => onTest(row.original.id)}
-                aria-label={`测试 ${row.original.name} 的连接`}
+                aria-label={`测试 ${row.original.displayName} 的连接`}
               >
                 <PlugZap size={16} aria-hidden="true" />
               </Button>
             </HintTooltip>
-            <HintTooltip content={`编辑数据源 ${row.original.name}`}>
-              <Button variant="ghost" size="icon" asChild aria-label={`编辑 ${row.original.name}`}>
+            <HintTooltip content={`编辑数据源 ${row.original.displayName}`}>
+              <Button variant="ghost" size="icon" asChild aria-label={`编辑 ${row.original.displayName}`}>
                 <Link href={`/datasources/${row.original.id}/edit`}>
                   <Pencil size={16} aria-hidden="true" />
                 </Link>
               </Button>
             </HintTooltip>
-            <HintTooltip content={`删除数据源 ${row.original.name}`}>
+            <HintTooltip content={`删除数据源 ${row.original.displayName}`}>
               <Button
                 variant="ghost"
                 size="icon"
                 disabled={testing[row.original.id]}
                 onClick={() => onDelete(row.original)}
-                aria-label={`删除 ${row.original.name}`}
+                aria-label={`删除 ${row.original.displayName}`}
               >
                 <Trash size={16} aria-hidden="true" />
               </Button>

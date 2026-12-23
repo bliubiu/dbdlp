@@ -18,7 +18,8 @@ import type { DataSourceInput, Dialect } from '@/types/api';
 export type TestState = 'idle' | 'testing' | 'success' | 'fail';
 
 export interface DataSourceFormValues {
-  name: string;
+  /** 实例名称：用户可读名，允许中文；实例标识由后端自动生成 */
+  displayName: string;
   dialect: Dialect;
   host: string;
   port: number;
@@ -32,7 +33,7 @@ export interface DataSourceFormValues {
 }
 
 export const emptyFormValues: DataSourceFormValues = {
-  name: '',
+  displayName: '',
   dialect: 'dameng',
   host: '',
   port: 5236,
@@ -172,7 +173,8 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
     set({ submitting: true, submitError: null, testState: 'testing', testMessage: '正在校验只读连接…' });
 
     const payload: DataSourceInput = {
-      name: values.name.trim(),
+      // 实例名称（允许中文）；实例标识不传，由后端自动生成
+      displayName: values.displayName.trim(),
       dialect: values.dialect,
       host: values.host.trim(),
       port: Number(values.port),
@@ -230,7 +232,7 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
 
 /** 从后端中文校验消息推断出错字段（仅用于 1001 的就近回显） */
 function guessFieldFromMessage(message: string): string | null {
-  if (/名称|标识|实例名|重复/.test(message)) return 'name';
+  if (/名称|实例名/.test(message)) return 'displayName';
   if (/主机|地址|IP/.test(message)) return 'host';
   if (/端口/.test(message)) return 'port';
   if (/服务名|库名/.test(message)) return 'serviceName';

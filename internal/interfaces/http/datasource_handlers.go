@@ -13,7 +13,9 @@ import (
 
 // dataSourceRequest 数据源新增请求体。
 type dataSourceRequest struct {
-	Name           string `json:"name"`
+	Name string `json:"name"`
+	// DisplayName 实例名称：用户可读名，允许中文；为空时展示回退实例标识。
+	DisplayName    string `json:"displayName"`
 	Dialect        string `json:"dialect"`
 	Host           string `json:"host"`
 	Port           int    `json:"port"`
@@ -72,7 +74,23 @@ func (s *Server) handleCreateDataSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, err)
 		return
 	}
-	in, err := s.buildAddInput(req.Name, req.Dialect, req.Host, req.Port, req.ServiceName,
+	// 实例名称：允许中文，可空（展示回退实例标识），长度按字符计 ≤64
+	displayName := strings.TrimSpace(req.DisplayName)
+	if len([]rune(displayName)) > 64 {
+		writeAPIError(w, errInvalid("实例名称长度不能超过 64 个字符"))
+		return
+	}
+	// 实例标识：请求未提供时自动生成（系统维护，用户无需感知）
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		genName, gerr := s.generateInstanceName(r)
+		if gerr != nil {
+			writeAPIError(w, errInternal("生成实例标识失败，请稍后重试"))
+			return
+		}
+		name = genName
+	}
+	in, err := s.buildAddInput(name, req.Dialect, req.Host, req.Port, req.ServiceName,
 		req.Username, req.Password, req.DSN, req.IncludeSchemas, req.ExcludeTables, req.ExcludeColumns)
 	if err != nil {
 		writeError(w, err)
@@ -96,9 +114,9 @@ func (s *Server) handleCreateDataSource(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, errInternal("新增数据源失败，请稍后重试"))
 		return
 	}
-	// 备注与启用状态由应用层服务统一落库，此处按请求补齐（不触碰凭据字段）。
-	if err := s.applyRemarkAndEnabled(r.Context(), id, req.Remark, req.Enabled); err != nil {
-		s.log(r.Context(), port.LevelWARN, "数据源备注或启用状态补写失败",
+	// 实例名称、备注与启用状态由应用层服务统一落库，此处按请求补齐（不触碰凭据字段）。
+	if err := s.applyDisplayNameRemarkEnabled(r.Context(), id, displayName, req.Remark, req.Enabled); err != nil {
+		s.log(r.Context(), port.LevelWARN, "数据源实例名称、备注或启用状态补写失败",
 			port.Field{Key: "数据源ID", Value: id},
 			port.Field{Key: "原因", Value: err.Error()})
 	}

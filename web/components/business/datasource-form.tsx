@@ -242,7 +242,7 @@ export function FormSummary({
   includeSchemas: string[];
 }) {
   const rows: [string, string][] = [
-    ['实例标识', name || '—'],
+    ['实例名称', name || '—'],
     ['数据库方言', dialect || '—'],
     ['主机:端口', host ? `${host}:${port}` : '—'],
     ['服务名', serviceName || '—'],

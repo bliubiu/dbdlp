@@ -6,8 +6,11 @@ import "time"
 
 // DataSource 数据源实例（敏感字段以 *_enc 密文存储）。
 type DataSource struct {
-	ID             string
-	Name           string
+	ID string
+	// Name 实例标识：系统自动生成（ds- 前缀），全局唯一，用户不维护。
+	Name string
+	// DisplayName 实例名称：用户可读名，允许中文；展示处为空回退 Name。
+	DisplayName    string
 	Dialect        Dialect
 	HostEnc        string // ENC(...) 密文
 	Port           int
@@ -49,20 +52,20 @@ type ScanTask struct {
 	DataSourceID   string
 	DataSourceName string
 	Scope          string
-	Status        TaskStatus
-	RuleVersion   string
-	SampleRows    int
-	BatchSize     int
-	Concurrency   int
-	LowPeakWindow string
-	TriggeredBy   string
-	Summary       string
-	ErrorMessage  string
-	StartedAt     string
-	FinishedAt    string
-	CreatedAt     string
-	UpdatedAt     string
-	DeletedAt     string
+	Status         TaskStatus
+	RuleVersion    string
+	SampleRows     int
+	BatchSize      int
+	Concurrency    int
+	LowPeakWindow  string
+	TriggeredBy    string
+	Summary        string
+	ErrorMessage   string
+	StartedAt      string
+	FinishedAt     string
+	CreatedAt      string
+	UpdatedAt      string
+	DeletedAt      string
 }
 
 // TaskSummary 任务结果汇总。
@@ -183,9 +186,9 @@ type WebUser struct {
 	// MustChangePassword 标记初始口令必须修改后才能使用控制台。
 	MustChangePassword bool
 	LastLoginAt        string
-	CreatedAt    string
-	UpdatedAt    string
-	DeletedAt    string
+	CreatedAt          string
+	UpdatedAt          string
+	DeletedAt          string
 }
 
 // WebSession 控制台会话。

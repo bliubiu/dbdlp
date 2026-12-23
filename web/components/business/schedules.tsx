@@ -182,7 +182,7 @@ export function ScheduleCard({ datasources }: { datasources: DataSource[] }) {
                 {datasources.map((ds) => (
                   <label key={ds.id} className="flex items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)]">
                     <input type="checkbox" checked={form.selected.has(ds.id)} onChange={() => toggleSelect(ds.id)} />
-                    {ds.name}
+                    {ds.displayName}
                   </label>
                 ))}
               </div>

@@ -1,8 +1,12 @@
 # Go 构建产物
 dbdlp.exe
+dbdlp.exe~
 /dbdlp
 *.test
 *.out
+
+# Go 依赖快照（本地离线构建用，构建走模块缓存，不入库）
+vendor/
 
 # 前端构建与依赖（out 内仅保留 .gitkeep 占位，供全新检出后 go:embed 直接编译通过）
 web/node_modules/

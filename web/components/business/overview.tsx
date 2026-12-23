@@ -149,7 +149,7 @@ export function DataSourceStatusTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>实例标识</TableHead>
+                <TableHead>实例名称</TableHead>
                 <TableHead>主机:端口</TableHead>
                 <TableHead>只读账号</TableHead>
                 <TableHead>连接状态</TableHead>
@@ -159,7 +159,7 @@ export function DataSourceStatusTable({
             <TableBody>
               {items.slice(0, 8).map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--fg)]">{item.name}</TableCell>
+                  <TableCell className="text-[var(--fg)]">{item.displayName}</TableCell>
                   <TableCell className="font-[var(--font-mono)]">
                     {item.host}:{item.port}
                   </TableCell>

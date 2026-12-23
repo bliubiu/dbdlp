@@ -86,7 +86,10 @@ export type ConnectionState = 'ok' | 'failed' | 'unknown' | 'testing';
 /** 数据源实体（响应；password 恒为占位串） */
 export interface DataSource {
   id: string;
+  /** 实例标识：系统自动生成（ds- 前缀），全局唯一，前端不维护 */
   name: string;
+  /** 实例名称：用户可读名，允许中文；后端为空时已回退 name */
+  displayName: string;
   dialect: Dialect;
   /** 响应中已按 §4.6 脱敏 */
   host: string;
@@ -106,7 +109,10 @@ export interface DataSource {
 
 /** POST /api/v1/datasources 请求体 */
 export interface DataSourceInput {
-  name: string;
+  /** 实例标识：不传由后端自动生成 */
+  name?: string;
+  /** 实例名称：用户可读名，允许中文 */
+  displayName?: string;
   dialect: Dialect;
   host: string;
   port: number;

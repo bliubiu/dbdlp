@@ -12,7 +12,9 @@ import (
 
 // dataSourcePatchRequest 数据源修改请求体（指针表示是否提交该字段）。
 type dataSourcePatchRequest struct {
-	Name           *string `json:"name"`
+	Name *string `json:"name"`
+	// DisplayName 实例名称：用户可读名，允许中文；提交空串表示清除（展示回退实例标识）。
+	DisplayName    *string `json:"displayName"`
 	Dialect        *string `json:"dialect"`
 	Host           *string `json:"host"`
 	Port           *int    `json:"port"`
@@ -69,6 +71,14 @@ func (s *Server) handleUpdateDataSource(w http.ResponseWriter, r *http.Request) 
 				writeError(w, err)
 				return
 			}
+		}
+	}
+	newDisplayName := ds.DisplayName
+	if req.DisplayName != nil {
+		newDisplayName = strings.TrimSpace(*req.DisplayName)
+		if len([]rune(newDisplayName)) > 64 {
+			writeAPIError(w, errInvalid("实例名称长度不能超过 64 个字符"))
+			return
 		}
 	}
 	newDialect := string(ds.Dialect)
@@ -149,6 +159,7 @@ func (s *Server) handleUpdateDataSource(w http.ResponseWriter, r *http.Request) 
 
 	updated := ds
 	updated.Name = newName
+	updated.DisplayName = newDisplayName
 	updated.Dialect = port.Dialect(newDialect)
 	updated.Port = newPort
 	updated.ServiceName = newService

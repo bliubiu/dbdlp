@@ -20,6 +20,7 @@ PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS data_source (
     id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, dialect TEXT NOT NULL,
+    display_name TEXT,
     host_enc TEXT NOT NULL, port INTEGER NOT NULL, service_name TEXT,
     username TEXT NOT NULL, password_enc TEXT NOT NULL, dsn_enc TEXT,
     include_schemas TEXT, exclude_tables TEXT, exclude_columns TEXT,
@@ -154,6 +155,9 @@ func (s *SQLiteStore) Migrate(ctx context.Context) error {
 		}
 	}
 	if err := s.ensureColumn(ctx, "web_user", "must_change_password", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn(ctx, "data_source", "display_name", "TEXT"); err != nil {
 		return err
 	}
 	return nil

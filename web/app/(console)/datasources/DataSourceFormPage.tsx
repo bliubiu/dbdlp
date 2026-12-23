@@ -62,7 +62,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
         const detail = await getDataSource(id);
         if (cancelled) return;
         store.hydrate({
-          name: detail.name,
+          displayName: detail.displayName,
           dialect: detail.dialect,
           host: detail.host,
           port: detail.port,
@@ -94,11 +94,11 @@ export function DataSourceFormPage({ id }: { id?: string }) {
     let valid = true;
 
     if (step === 1) {
-      if (!values.name.trim()) {
-        setFieldError('name', '请输入实例标识，长度 2 到 64 位，仅支持字母、数字、下划线与连字符');
+      if (!values.displayName.trim()) {
+        setFieldError('displayName', '请输入实例名称，长度不超过 64 个字符，支持中文');
         valid = false;
-      } else if (!/^[A-Za-z0-9_-]{2,64}$/.test(values.name.trim())) {
-        setFieldError('name', '实例标识只能包含字母、数字、下划线与连字符，且长度为 2 到 64 位');
+      } else if (values.displayName.trim().length > 64) {
+        setFieldError('displayName', '实例名称长度不能超过 64 个字符');
         valid = false;
       }
       if (!values.host.trim()) {
@@ -134,7 +134,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
     const { values, setFieldError, clearErrors } = store;
     clearErrors();
     const errors: Record<string, string> = {};
-    if (!values.name.trim()) errors.name = '请输入实例标识，长度 2 到 64 位';
+    if (!values.displayName.trim()) errors.displayName = '请输入实例名称，长度不超过 64 个字符';
     if (!values.host.trim()) errors.host = '请输入主机名或 IPv4 地址';
     if (!values.serviceName.trim()) errors.serviceName = '请输入服务名或库名';
     if (!values.username.trim()) errors.username = '请输入只读账号';
@@ -188,25 +188,25 @@ export function DataSourceFormPage({ id }: { id?: string }) {
               <CardHeader>
                 <CardTitle>连接信息</CardTitle>
                 <p className="text-[var(--text-xs)] text-[var(--muted)]">
-                  填写实例标识、主机端口、服务名与只读账号；密码仅做输入
+                  填写实例名称、主机端口、服务名与只读账号；密码仅做输入
                 </p>
               </CardHeader>
               <CardContent className="flex flex-col gap-[var(--space-4)]">
                 <div className="grid grid-cols-1 gap-[var(--space-4)] sm:grid-cols-2">
                   <Field
-                    label="实例标识"
+                    label="实例名称"
                     htmlFor="ds-name"
                     required
-                    error={store.errors.name}
-                    hint="业务可读名，需全局唯一"
+                    error={store.errors.displayName}
+                    hint="业务可读名，支持中文；实例标识由系统自动生成"
                   >
                     <Input
                       id="ds-name"
-                      value={store.values.name}
-                      onChange={(e) => store.setValue('name', e.target.value)}
-                      placeholder="例如：dameng_prod_main"
-                      aria-invalid={store.errors.name ? 'true' : undefined}
-                      aria-describedby={store.errors.name ? 'ds-name-error' : undefined}
+                      value={store.values.displayName}
+                      onChange={(e) => store.setValue('displayName', e.target.value)}
+                      placeholder="例如：生产库-核心业务"
+                      aria-invalid={store.errors.displayName ? 'true' : undefined}
+                      aria-describedby={store.errors.displayName ? 'ds-name-error' : undefined}
                     />
                   </Field>
 
@@ -368,7 +368,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
         {/* 右侧摘要 */}
         <div className="lg:col-span-4">
           <FormSummary
-            name={store.values.name}
+            name={store.values.displayName}
             dialect={store.values.dialect}
             host={store.values.host}
             port={store.values.port}

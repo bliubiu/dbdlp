@@ -11,6 +11,7 @@
 - 【规则管理】列名匹配关键词（`column_match_keywords`）可配置：新增 `column_keyword` 表与 `GET/PUT /api/v1/rules/keywords`，内置 12 类 62 词首次种子写入；引擎侧 `columnHints` 由硬编码改为注册表注入（整体替换语义），YAML 物料透传该段；规则页新增「列名关键词」卡片（按类型编辑、整类保存）。此前列名元数据匹配词写死在代码里，现场无法按业务列命名习惯调优。
 - 【报告中心】基线对比（资产漂移）报告：`GET /api/v1/reports/compare?baseTaskId=&targetTaskId=`，按「数据源+模式+表+字段」键 diff 两次扫描结果，输出 `added`（新增敏感字段）/`escalated`（风险升级）/`resolved`（已消除）三清单，前端报告页新增对比卡片，双任务下拉 + 分组结果展示，支撑周期性合规巡检的资产漂移跟踪。
 - 【告警通知】webhook 告警（docs/02）：新增 `[notify]` 配置段（`enabled`/`webhook_url`/`hit_threshold`/`fail_threshold`），实现 `port.Notifier` 的异步 POST JSON（超时 10s、失败仅 WARN 不阻断、panic 恢复）；任务四条终态路径（流水线完成/失败、重试终态、断点续扫终态）统一经 `notifyFinished` 上报，命中数或失败数达阈值才触发，避免每任务刷屏。
+- 【数据源】实例标识与实例名称分离（docs/02、docs/04 §3.1）：新增 `display_name` 列（幂等迁移）与 `displayName` 请求/响应字段，实例名称允许中文（≤64 字符），页面输入框由「实例标识」改为「实例名称」；实例标识 `name` 由后端自动生成（`ds-` + 8 位随机十六进制，含软删记录查重防碰撞），前端不再提交、编辑不可改，用户免维护。展示层（列表/总览/任务发起/定时计划/台账实例名映射）一律「displayName 为空回退 name」，存量数据零迁移；列表 keyword 搜索同时匹配名称与标识。
 - 【周期调度】定时扫描计划：新增 `scan_schedule` 表、`Schedule` CRUD 与 5 条 `/api/v1/schedules` 路由；调度表达式支持 `HH:MM`（每日）/`每 N 分钟`（1~1440）/`每 N 小时`（1~720）；`Service.Run` ticker 驱动，同计划触发期间占位防重，命中后复用批量扫描（`RunBatch`，goroutine + `WithoutCancel` 与请求解耦）；前端任务页新增「定时计划」卡片（创建/启停/删除/立即执行）。Web 模式随服务启动、`OnClose` 优雅停止。
 
 ### 🐛 Bug Fixes 问题修复

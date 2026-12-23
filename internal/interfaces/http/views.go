@@ -18,8 +18,11 @@ const passwordPlaceholder = "******"
 
 // DataSourceView 数据源对外视图。
 type DataSourceView struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
+	ID string `json:"id"`
+	// Name 实例标识：系统自动生成，全局唯一。
+	Name string `json:"name"`
+	// DisplayName 实例名称：用户可读名（允许中文），为空时回退 Name。
+	DisplayName    string `json:"displayName"`
 	Dialect        string `json:"dialect"`
 	Host           string `json:"host"`
 	Port           int    `json:"port"`
@@ -52,7 +55,7 @@ func (s *Server) newDataSourceView(ds port.DataSource) DataSourceView {
 		}
 	}
 	return DataSourceView{
-		ID: ds.ID, Name: ds.Name, Dialect: string(ds.Dialect), Host: host, Port: ds.Port,
+		ID: ds.ID, Name: ds.Name, DisplayName: displayNameOf(ds), Dialect: string(ds.Dialect), Host: host, Port: ds.Port,
 		ServiceName: ds.ServiceName, Username: ds.Username, Password: passwordPlaceholder, DSN: "",
 		IncludeSchemas: ds.IncludeSchemas, ExcludeTables: ds.ExcludeTables, ExcludeColumns: ds.ExcludeColumns,
 		ConnMaxOpen: ds.ConnMaxOpen, ConnMaxIdle: ds.ConnMaxIdle, ConnTimeoutMs: ds.ConnTimeoutMs,
@@ -111,20 +114,20 @@ type TaskView struct {
 	DataSourceID   string          `json:"dataSourceId"`
 	DataSourceName string          `json:"dataSourceName,omitempty"`
 	InstanceID     string          `json:"instanceId"`
-	Scope         string          `json:"scope"`
-	Status        string          `json:"status"`
-	RuleVersion   string          `json:"ruleVersion"`
-	SampleRows    int             `json:"sampleRows"`
-	BatchSize     int             `json:"batchSize"`
-	Concurrency   int             `json:"concurrency"`
-	LowPeakWindow string          `json:"lowPeakWindow"`
-	TriggeredBy   string          `json:"triggeredBy"`
-	Summary       TaskSummaryView `json:"summary"`
-	ErrorMessage  string          `json:"errorMessage"`
-	StartedAt     string          `json:"startedAt"`
-	FinishedAt    string          `json:"finishedAt"`
-	CreatedAt     string          `json:"createdAt"`
-	UpdatedAt     string          `json:"updatedAt"`
+	Scope          string          `json:"scope"`
+	Status         string          `json:"status"`
+	RuleVersion    string          `json:"ruleVersion"`
+	SampleRows     int             `json:"sampleRows"`
+	BatchSize      int             `json:"batchSize"`
+	Concurrency    int             `json:"concurrency"`
+	LowPeakWindow  string          `json:"lowPeakWindow"`
+	TriggeredBy    string          `json:"triggeredBy"`
+	Summary        TaskSummaryView `json:"summary"`
+	ErrorMessage   string          `json:"errorMessage"`
+	StartedAt      string          `json:"startedAt"`
+	FinishedAt     string          `json:"finishedAt"`
+	CreatedAt      string          `json:"createdAt"`
+	UpdatedAt      string          `json:"updatedAt"`
 }
 
 // dataSourceNames 一次性读取数据源名称映射；查询失败时返回空映射，展示回退到数据源 ID。
@@ -329,7 +332,7 @@ func newRuleViews(items []port.Rule) []RuleView {
 		out = append(out, RuleView{
 			RuleID: r.RuleID, SensitiveType: r.SensitiveType, Enabled: r.Enabled, Custom: r.Custom,
 			Regex: r.Regex, RegexDigest: r.RegexDigest, Verifier: r.Verifier, Threshold: r.Threshold,
-			Bytescan: BytescanView{MinLen: r.Bytescan.MinLen, MaxLen: r.Bytescan.MaxLen, DigitsOnly: r.Bytescan.DigitsOnly, PrefixBytes: prefix},
+			Bytescan:   BytescanView{MinLen: r.Bytescan.MinLen, MaxLen: r.Bytescan.MaxLen, DigitsOnly: r.Bytescan.DigitsOnly, PrefixBytes: prefix},
 			Dictionary: dict, DictKind: r.DictKind, Version: r.Version,
 		})
 	}
@@ -348,6 +351,14 @@ func dialectAllowed(d string) bool {
 
 // normalizeName 规整实例标识。
 func normalizeName(s string) string { return strings.TrimSpace(s) }
+
+// displayNameOf 实例名称：为空回退实例标识（存量数据与自动生成的兜底展示）。
+func displayNameOf(ds port.DataSource) string {
+	if n := strings.TrimSpace(ds.DisplayName); n != "" {
+		return n
+	}
+	return ds.Name
+}
 
 // describeDialect 返回方言中文名。
 func describeDialect(d string) string {

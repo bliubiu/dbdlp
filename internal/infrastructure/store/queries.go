@@ -12,7 +12,7 @@ import (
 
 // GetDataSourceByName 按名称查数据源（含软删除行，用于名称占用判定）。
 func (s *SQLiteStore) GetDataSourceByName(ctx context.Context, name string) (port.DataSource, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT id,name,dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
+	row := s.db.QueryRowContext(ctx, `SELECT id,name,COALESCE(display_name,''),dialect,host_enc,port,service_name,username,password_enc,dsn_enc,
 		include_schemas,exclude_tables,exclude_columns,conn_max_open,conn_max_idle,conn_timeout_ms,query_timeout_ms,
 		last_test_at,last_test_ok,enabled,remark,created_at,updated_at,deleted_at FROM data_source WHERE name=?`, name)
 	return scanDataSource(row)

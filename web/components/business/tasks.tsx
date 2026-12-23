@@ -138,7 +138,7 @@ export function TaskFilterBar({
               <SelectItem value="">全部数据源</SelectItem>
               {datasources.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
-                  {item.name}
+                  {item.displayName}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -432,10 +432,10 @@ export function NewTaskDialog({
                       <Checkbox
                         checked={draft.dataSourceIds.includes(item.id)}
                         onCheckedChange={() => toggleDataSource(item.id)}
-                        aria-label={`选择数据源 ${item.name}`}
+                        aria-label={`选择数据源 ${item.displayName}`}
                       />
-                      <span className="font-[var(--font-mono)] text-[var(--text-sm)] text-[var(--fg)]">
-                        {item.name}
+                      <span className="text-[var(--text-sm)] text-[var(--fg)]">
+                        {item.displayName}
                       </span>
                     </label>
                   ))}
