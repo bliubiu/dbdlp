@@ -48,7 +48,7 @@ export function FindingDetailHeader({ finding }: { finding: ColumnFinding }) {
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-[var(--space-3)]">
         <div className="flex flex-col gap-[var(--space-1)]">
-          <CardTitle className="font-[var(--font-mono)]">
+          <CardTitle className="font-[family-name:var(--font-mono)]">
             {finding.schemaName}.{finding.tableName}.{finding.columnName}
           </CardTitle>
           <CardDescription>
@@ -109,11 +109,11 @@ export function FindingMetaGrid({ finding }: { finding: ColumnFinding }) {
         <dl className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col gap-[var(--space-1)]">
-              <dt className="text-[var(--text-xs)] text-[var(--muted)]">{row.label}</dt>
+              <dt className="text-[length:var(--text-xs)] text-[var(--muted)]">{row.label}</dt>
               <dd
                 className={
-                  'text-[var(--text-sm)] text-[var(--fg)]' +
-                  (row.mono ? ' font-[var(--font-mono)]' : '')
+                  'text-[length:var(--text-sm)] text-[var(--fg)]' +
+                  (row.mono ? ' font-[family-name:var(--font-mono)]' : '')
                 }
               >
                 {row.value}
@@ -158,15 +158,15 @@ export function HitDetailTable({ hits }: { hits: HitRecord[] }) {
               hits.map((hit) => (
                 <TableRow key={hit.id}>
                   <TableCell>
-                    <span className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--sample-fg)]">
+                    <span className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]">
                       {hit.sampleMasked}
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-xs)]">
+                    <span className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)]">
                       <ShieldCheck size={12} aria-hidden="true" className="text-[var(--muted)]" />
                       {hit.ruleName}
-                      <span className="font-[var(--font-mono)] text-[var(--meta)]">{hit.ruleId}</span>
+                      <span className="font-[family-name:var(--font-mono)] text-[var(--meta)]">{hit.ruleId}</span>
                     </span>
                   </TableCell>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(hit.matchedAt)}</TableCell>
@@ -250,11 +250,11 @@ export function ReviewForm({
                 className="mt-[3px] h-[16px] w-[16px] accent-[var(--accent)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
               />
               <span className="flex flex-col gap-[2px]">
-                <span className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+                <span className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
                   <option.Icon size={14} aria-hidden="true" />
                   {option.label}
                 </span>
-                <span className="text-[var(--text-xs)] text-[var(--muted)]">{option.hint}</span>
+                <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{option.hint}</span>
               </span>
             </label>
           ))}
@@ -329,7 +329,7 @@ export function ReviewHistory({ reviews }: { reviews: ReviewRecord[] }) {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-[var(--fg-2)]">{review.comment}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
                     {review.reviewer}
                   </TableCell>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(review.reviewedAt)}</TableCell>
@@ -348,7 +348,7 @@ export function ReviewHistory({ reviews }: { reviews: ReviewRecord[] }) {
 /** 命中来源说明 */
 export function FindingSourceHint() {
   return (
-    <p className="flex items-start gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="flex items-start gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       <Braces size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
       命中规则来自当前生效的规则版本，可在规则管理页查看完整清单。
     </p>

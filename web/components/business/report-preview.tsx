@@ -62,7 +62,7 @@ export function ReportAnchorNav({
               onClick={() => onSelect(section.id)}
               aria-current={activeSection === section.id ? 'true' : undefined}
               className={
-                'min-h-[var(--touch-target-min)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-left text-[var(--text-sm)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)] ' +
+                'min-h-[var(--touch-target-min)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-left text-[length:var(--text-sm)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)] ' +
                 (activeSection === section.id
                   ? 'bg-[var(--surface-selected)] font-[var(--weight-emphasize)] text-[var(--accent)]'
                   : 'text-[var(--fg-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg)]')
@@ -103,22 +103,22 @@ export function ReportSummaryKpis({
       {items.map((item) => (
         <Card key={item.label}>
           <CardContent className="flex flex-col gap-[var(--space-1)] p-[var(--card-padding)]">
-            <span className="text-[var(--text-xs)] text-[var(--muted)]">{item.label}</span>
-            <span className="font-[var(--font-mono)] text-[var(--text-2xl)] font-[var(--weight-announce)] tabular-nums leading-[var(--leading-tight)] text-[var(--fg)]">
+            <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{item.label}</span>
+            <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-2xl)] font-[var(--weight-announce)] tabular-nums leading-[var(--leading-tight)] text-[var(--fg)]">
               {item.value}
             </span>
-            <span className="text-[var(--text-xs)] text-[var(--meta)]">{item.hint}</span>
+            <span className="text-[length:var(--text-xs)] text-[var(--meta)]">{item.hint}</span>
           </CardContent>
         </Card>
       ))}
       {task ? (
-        <p className="text-[var(--text-xs)] text-[var(--muted)] sm:col-span-2 lg:col-span-4">
-          任务 <span className="font-[var(--font-mono)]">{task.id}</span> · 数据源{' '}
-          <span className="font-[var(--font-mono)]">
+        <p className="text-[length:var(--text-xs)] text-[var(--muted)] sm:col-span-2 lg:col-span-4">
+          任务 <span className="font-[family-name:var(--font-mono)]">{task.id}</span> · 数据源{' '}
+          <span className="font-[family-name:var(--font-mono)]">
             {task.dataSourceName ?? task.dataSourceId}
           </span>{' '}
           · 完成时间 {formatDateTime(task.finishedAt)} · 规则版本{' '}
-          <span className="font-[var(--font-mono)]">{task.ruleVersion ?? '—'}</span>
+          <span className="font-[family-name:var(--font-mono)]">{task.ruleVersion ?? '—'}</span>
         </p>
       ) : null}
     </div>
@@ -266,10 +266,10 @@ export function RiskListTable({
             ) : (
               rows.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
                     {item.instanceId}
                   </TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
                     {item.schemaName}.{item.tableName}.{item.columnName}
                   </TableCell>
                   <TableCell>
@@ -281,7 +281,7 @@ export function RiskListTable({
                       ))}
                     </span>
                   </TableCell>
-                  <NumericCell className="text-[var(--text-xs)]">
+                  <NumericCell className="text-[length:var(--text-xs)]">
                     {formatPercent(item.hitRatio)}
                   </NumericCell>
                   <TableCell>
@@ -300,7 +300,7 @@ export function RiskListTable({
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <span className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--sample-fg)]">
+                    <span className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]">
                       {item.sampleMasked}
                     </span>
                   </TableCell>
@@ -340,8 +340,8 @@ export function ReportAppendix() {
             key={item.label}
             className="flex flex-col gap-[2px] border-b border-[var(--border-soft)] pb-[var(--space-2)] last:border-b-0"
           >
-            <span className="text-[var(--text-xs)] text-[var(--muted)]">{item.label}</span>
-            <span className="text-[var(--text-sm)] text-[var(--fg-2)]">{item.value}</span>
+            <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{item.label}</span>
+            <span className="text-[length:var(--text-sm)] text-[var(--fg-2)]">{item.value}</span>
           </div>
         ))}
       </CardContent>

@@ -45,30 +45,42 @@ export function OverviewKpiStrip({
   const items = [
     {
       label: '数据源总数',
+      note: '已接入实例',
       value: instanceTotal,
       Icon: Database,
       tone: 'var(--fg)',
+      softBg: 'var(--surface-warm)',
+      softBorder: 'var(--border-soft)',
       href: '/datasources',
     },
     {
       label: '连接异常',
+      note: '需排查连接',
       value: abnormalCount,
       Icon: CircleExclamationPoint,
       tone: 'var(--danger)',
+      softBg: 'var(--danger-bg)',
+      softBorder: 'var(--danger-border)',
       href: '/datasources',
     },
     {
       label: '运行中任务',
+      note: '实时扫描进行中',
       value: runningTasks,
       Icon: LoaderCircle,
       tone: 'var(--info)',
+      softBg: 'var(--info-bg)',
+      softBorder: 'var(--info-border)',
       href: '/tasks',
     },
     {
       label: '高风险字段',
+      note: '建议优先复核',
       value: highRiskFields,
       Icon: TriangleExclamationPoint,
       tone: 'var(--risk-high-fg)',
+      softBg: 'var(--risk-high-bg)',
+      softBorder: 'var(--risk-high-border)',
       href: '/findings',
     },
   ];
@@ -76,23 +88,41 @@ export function OverviewKpiStrip({
   return (
     <div className="grid grid-cols-1 gap-[var(--gutter-desktop)] sm:grid-cols-2 lg:grid-cols-4">
       {items.map((item) => (
-        <Link key={item.label} href={item.href} className="focus-visible:outline-none">
+        <Link
+          key={item.label}
+          href={item.href}
+          className="rounded-[var(--card-radius)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+        >
           <Card interactive className="h-full">
-            <CardContent className="flex items-start justify-between gap-[var(--space-3)] p-[var(--card-padding)]">
-              <div className="flex flex-col gap-[var(--space-1)]">
-                <span className="text-[var(--text-xs)] text-[var(--muted)]">{item.label}</span>
-                {loading ? (
-                  <Skeleton className="h-[28px] w-[72px]" />
-                ) : (
-                  <span
-                    className="font-[var(--font-mono)] text-[var(--text-2xl)] font-[var(--weight-announce)] tabular-nums leading-[var(--leading-tight)]"
-                    style={{ color: item.tone }}
-                  >
-                    {item.value}
+            <CardContent className="flex flex-col gap-[var(--space-4)] p-[var(--card-padding)]">
+              <div className="flex items-start justify-between gap-[var(--space-3)]">
+                <div className="flex flex-col gap-[2px]">
+                  <span className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] tracking-[var(--tracking-small)] text-[var(--fg-2)]">
+                    {item.label}
                   </span>
-                )}
+                  <span className="text-[11px] text-[var(--meta)]">{item.note}</span>
+                </div>
+                <span
+                  className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[var(--radius-md)] border"
+                  style={{
+                    backgroundColor: item.softBg,
+                    borderColor: item.softBorder,
+                    color: item.tone,
+                  }}
+                >
+                  <item.Icon size={20} aria-hidden="true" />
+                </span>
               </div>
-              <item.Icon size={24} aria-hidden="true" style={{ color: item.tone }} />
+              {loading ? (
+                <Skeleton className="h-[32px] w-[84px]" />
+              ) : (
+                <span
+                  className="font-[family-name:var(--font-mono)] text-[length:var(--text-3xl)] font-[var(--weight-announce)] tabular-nums leading-none tracking-[var(--tracking-display)]"
+                  style={{ color: item.tone }}
+                >
+                  {item.value}
+                </span>
+              )}
             </CardContent>
           </Card>
         </Link>
@@ -122,7 +152,7 @@ export function DataSourceStatusTable({
         </div>
         <Link
           href="/datasources"
-          className="rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--accent)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+          className="rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--accent)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
         >
           查看全部
         </Link>
@@ -137,10 +167,10 @@ export function DataSourceStatusTable({
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-[var(--space-2)] py-[var(--space-6)]">
             <Database size={24} aria-hidden="true" className="text-[var(--meta)]" />
-            <p className="text-[var(--text-sm)] text-[var(--muted)]">配置第一个数据源</p>
+            <p className="text-[length:var(--text-sm)] text-[var(--muted)]">配置第一个数据源</p>
             <Link
               href="/datasources/new"
-              className="text-[var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
+              className="text-[length:var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
             >
               新建数据源
             </Link>
@@ -160,10 +190,10 @@ export function DataSourceStatusTable({
               {items.slice(0, 8).map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="text-[var(--fg)]">{item.displayName}</TableCell>
-                  <TableCell className="font-[var(--font-mono)]">
+                  <TableCell className="font-[family-name:var(--font-mono)]">
                     {item.host}:{item.port}
                   </TableCell>
-                  <TableCell className="font-[var(--font-mono)]">{item.username}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)]">{item.username}</TableCell>
                   <TableCell>
                     <ConnectionStateBadge state={item.connectionState} />
                   </TableCell>
@@ -223,10 +253,19 @@ export function ScanProgressCard({
         ) : running ? (
           <>
             <div className="flex items-center justify-between">
-              <span className="font-[var(--font-mono)] text-[var(--text-sm)] text-[var(--fg)]">
+              <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] text-[var(--fg)]">
                 {running.dataSourceName ?? running.dataSourceId}
               </span>
               <Badge tone="info">运行中</Badge>
+            </div>
+            <div className="flex items-end justify-between gap-[var(--space-2)]">
+              <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-2xl)] font-[var(--weight-announce)] leading-none tabular-nums text-[var(--fg)]">
+                {pct}
+                <span className="ml-[2px] text-[length:var(--text-sm)] font-[var(--weight-read)] text-[var(--muted)]">%</span>
+              </span>
+              <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
+                已完成 {done} / {total} 张表
+              </span>
             </div>
             <div
               role="progressbar"
@@ -234,25 +273,22 @@ export function ScanProgressCard({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label="扫描表完成进度"
-              className="h-[6px] w-full overflow-hidden rounded-[var(--progress-radius)] bg-[var(--progress-track)]"
+              className="h-[8px] w-full overflow-hidden rounded-[var(--progress-radius)] bg-[var(--progress-track)]"
             >
               <div
-                className="h-full rounded-[var(--progress-radius)] bg-[var(--progress-fill)]"
+                className="h-full rounded-[var(--progress-radius)] bg-[var(--progress-fill)] transition-[width] duration-[var(--motion-slow)] ease-[var(--ease-standard)]"
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <p className="text-[var(--text-xs)] text-[var(--muted)]">
-              已完成 {done} / {total} 张表（{pct}%）
-            </p>
             <Link
               href={`/tasks/${running.id}`}
-              className="text-[var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
+              className="text-[length:var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
             >
               查看任务详情
             </Link>
           </>
         ) : (
-          <p className="py-[var(--space-4)] text-center text-[var(--text-sm)] text-[var(--muted)]">
+          <p className="py-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--muted)]">
             当前没有运行中的扫描任务
           </p>
         )}
@@ -265,7 +301,7 @@ export function ScanProgressCard({
 /** *LowPeakHint：低峰窗口提示 */
 export function LowPeakHint() {
   return (
-    <p className="rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="w-fit rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       建议在业务低峰期执行扫描任务，避免影响生产库读写。
     </p>
   );
@@ -336,7 +372,7 @@ export function RecentFindingsTable({
         </div>
         <Link
           href="/findings"
-          className="rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--accent)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+          className="rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--accent)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
         >
           查看全部
         </Link>
@@ -347,7 +383,7 @@ export function RecentFindingsTable({
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-[var(--space-2)] py-[var(--space-6)]">
             <Table2 size={24} aria-hidden="true" className="text-[var(--meta)]" />
-            <p className="text-[var(--text-sm)] text-[var(--muted)]">暂无命中字段</p>
+            <p className="text-[length:var(--text-sm)] text-[var(--muted)]">暂无命中字段</p>
           </div>
         ) : (
           <Table>
@@ -363,8 +399,8 @@ export function RecentFindingsTable({
             <TableBody>
               {items.map((item) => (
                 <TableRow key={item.id}>
-                  <TableCell className="font-[var(--font-mono)]">{item.instanceId}</TableCell>
-                  <TableCell className="font-[var(--font-mono)]">
+                  <TableCell className="font-[family-name:var(--font-mono)]">{item.instanceId}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)]">
                     {item.schemaName}.{item.tableName}.{item.columnName}
                   </TableCell>
                   <TableCell>

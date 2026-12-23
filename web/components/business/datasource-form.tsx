@@ -68,7 +68,7 @@ export function ConnectionTestPanel({
         <PlugZap size={20} aria-hidden="true" className="mt-[2px] shrink-0" />
       )}
       <div className="flex flex-col gap-[var(--space-1)]">
-        <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)]">
+        <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)]">
           {state === 'success'
             ? '连接成功'
             : state === 'fail'
@@ -77,12 +77,12 @@ export function ConnectionTestPanel({
                 ? '正在校验只读连接…'
                 : '尚未验证连接'}
         </span>
-        <span className="text-[var(--text-xs)] leading-[var(--leading-compact)]">
+        <span className="text-[length:var(--text-xs)] leading-[var(--leading-compact)]">
           {message ||
             (state === 'idle' ? '填写连接信息后可验证，验证通过后才会保存配置。' : '')}
         </span>
         {state === 'success' && latencyMs > 0 ? (
-          <span className="font-[var(--font-mono)] text-[var(--text-xs)] tabular-nums">
+          <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] tabular-nums">
             响应耗时 {latencyMs} ms
           </span>
         ) : null}
@@ -258,15 +258,15 @@ export function FormSummary({
         <dl className="flex flex-col gap-[var(--space-2)]">
           {rows.map(([label, value]) => (
             <div key={label} className="flex flex-col gap-[var(--space-1)]">
-              <dt className="text-[var(--text-xs)] text-[var(--muted)]">{label}</dt>
-              <dd className="font-[var(--font-mono)] text-[var(--text-sm)] text-[var(--fg)] break-all">
+              <dt className="text-[length:var(--text-xs)] text-[var(--muted)]">{label}</dt>
+              <dd className="font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] text-[var(--fg)] break-all">
                 {value}
               </dd>
             </div>
           ))}
         </dl>
         <Separator className="my-[var(--space-3)]" />
-        <p className="flex items-start gap-[var(--space-2)] text-[var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
+        <p className="flex items-start gap-[var(--space-2)] text-[length:var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
           <Info size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
           <span>主机与地址在列表与报告中按脱敏策略展示；127.0.0.1 与 localhost 保留完整。</span>
         </p>
@@ -288,7 +288,7 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
           <li key={label} className="flex items-center gap-[var(--space-2)]">
             <span
               className={cn(
-                'inline-flex h-[24px] w-[24px] items-center justify-center rounded-[var(--radius-pill)] text-[var(--text-xs)] font-[var(--weight-emphasize)]',
+                'inline-flex h-[24px] w-[24px] items-center justify-center rounded-[var(--radius-pill)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)]',
                 done
                   ? 'bg-[var(--success-bg)] text-[var(--success)]'
                   : active
@@ -301,7 +301,7 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
             </span>
             <span
               className={cn(
-                'text-[var(--text-sm)]',
+                'text-[length:var(--text-sm)]',
                 active
                   ? 'font-[var(--weight-emphasize)] text-[var(--fg)]'
                   : 'text-[var(--muted)]',
@@ -361,7 +361,7 @@ export function GateNotice() {
   return (
     <div className="flex items-start gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--warn)]">
       <TriangleExclamationPoint size={20} aria-hidden="true" className="mt-[2px] shrink-0" />
-      <p className="text-[var(--text-sm)] leading-[var(--leading-compact)]">
+      <p className="text-[length:var(--text-sm)] leading-[var(--leading-compact)]">
         连接测试通过才保存：由后端在写入前执行只读连接测试，测试未通过时整条配置不落库。
       </p>
     </div>

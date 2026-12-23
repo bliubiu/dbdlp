@@ -45,7 +45,7 @@ const VERIFIERS = [
 const DICT_KINDS = ['', 'person', 'company', 'address'];
 
 const fieldClass =
-  'w-full rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]';
+  'w-full rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--fg)]';
 
 /* ----------------------------------------------------------- *RuleVersionBadge */
 
@@ -94,28 +94,28 @@ export function RuleTable({
   return (
     <Card>
       <CardContent className="p-0">
-        <table className="w-full border-collapse text-[var(--text-sm)]">
+        <table className="w-full border-collapse text-[length:var(--text-sm)]">
           <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
             <tr>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 规则标识
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 敏感类型
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 匹配模式
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 阈值
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 状态
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 来源
               </th>
-              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
+              <th className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">
                 操作
               </th>
             </tr>
@@ -126,7 +126,7 @@ export function RuleTable({
                 <td colSpan={7} className="h-[160px] text-center">
                   <div className="flex flex-col items-center gap-[var(--space-2)]">
                     <ShieldCheck size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                    <p className="text-[var(--text-sm)] text-[var(--muted)]">暂无规则，可点击「新增规则」或导入物料</p>
+                    <p className="text-[length:var(--text-sm)] text-[var(--muted)]">暂无规则，可点击「新增规则」或导入物料</p>
                   </div>
                 </td>
               </tr>
@@ -141,18 +141,18 @@ export function RuleTable({
                     (selectedId === rule.ruleId ? 'bg-[var(--table-row-bg-selected)]' : '')
                   }
                 >
-                  <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg)]">
+                  <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--fg)]">
                     {rule.ruleId}
                   </td>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle text-[var(--fg-2)]">
                     {rule.sensitiveType}
                   </td>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle">
-                    <span className="block max-w-[260px] truncate font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg-2)]">
+                    <span className="block max-w-[260px] truncate font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--fg-2)]">
                       {rule.regex || (rule.dictionary?.length ? `词典：${rule.dictKind}` : '—')}
                     </span>
                   </td>
-                  <NumericCell className="text-[var(--text-xs)]">{rule.threshold}</NumericCell>
+                  <NumericCell className="text-[length:var(--text-xs)]">{rule.threshold}</NumericCell>
                   <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle">
                     {rule.enabled ? (
                       <Badge tone="success">
@@ -208,7 +208,7 @@ export function RuleDetailPanel({ rule, onEdit }: { rule: RuleItem | null; onEdi
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">在左侧清单中选择一条规则查看或调整。</p>
+          <p className="text-[length:var(--text-sm)] text-[var(--muted)]">在左侧清单中选择一条规则查看或调整。</p>
         </CardContent>
       </Card>
     );
@@ -247,7 +247,7 @@ export function RuleDetailPanel({ rule, onEdit }: { rule: RuleItem | null; onEdi
             key={row.label}
             className="flex flex-col gap-[2px] border-b border-[var(--border-soft)] pb-[var(--space-2)] last:border-b-0"
           >
-            <span className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <span className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               {row.label === '匹配模式' ? (
                 <Braces size={12} aria-hidden="true" />
               ) : row.label === '命中阈值' ? (
@@ -257,8 +257,8 @@ export function RuleDetailPanel({ rule, onEdit }: { rule: RuleItem | null; onEdi
             </span>
             <span
               className={
-                'break-all text-[var(--text-sm)] text-[var(--fg-2)]' +
-                (row.mono ? ' font-[var(--font-mono)] text-[var(--text-xs)]' : '')
+                'break-all text-[length:var(--text-sm)] text-[var(--fg-2)]' +
+                (row.mono ? ' font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]' : '')
               }
             >
               {row.value}
@@ -307,7 +307,7 @@ export function RuleSnapshotList({
             ) : (
               snapshots.map((snapshot) => (
                 <TableRow key={snapshot.version}>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
                     {snapshot.version}
                     {snapshot.version === currentVersion ? (
                       <span className="ml-[var(--space-1)]">
@@ -315,7 +315,7 @@ export function RuleSnapshotList({
                       </span>
                     ) : null}
                   </TableCell>
-                  <NumericCell className="text-[var(--text-xs)]">{snapshot.ruleCount}</NumericCell>
+                  <NumericCell className="text-[length:var(--text-xs)]">{snapshot.ruleCount}</NumericCell>
                   <TableCell className="text-[var(--muted)]">
                     {formatDateTime(snapshot.createdAt)}
                   </TableCell>
@@ -412,56 +412,56 @@ export function RuleFormDialog({
           <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--space-3)]">
             {error ? <Alert tone="danger" title="校验未通过">{error}</Alert> : null}
             <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 规则标识（必填，大写字母/数字/下划线）
                 <input className={fieldClass} value={ruleId} disabled={editing} required onChange={(e) => setRuleId(e.target.value)} placeholder="CUSTOM_EMP_NO" />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 敏感类型
                 <input className={fieldClass} value={sensitiveType} onChange={(e) => setSensitiveType(e.target.value)} placeholder="EMPLOYEE_NO" />
               </label>
             </div>
-            <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               正则表达式（词典规则可留空）
               <input className={fieldClass} value={regex} onChange={(e) => setRegex(e.target.value)} placeholder="^EMP[0-9]{8}$" />
             </label>
             <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-3">
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 校验器
                 <select className={fieldClass} value={verifier} onChange={(e) => setVerifier(e.target.value)}>
                   {VERIFIERS.map((v) => <option key={v} value={v}>{v || '无'}</option>)}
                 </select>
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 命中阈值（0~1）
                 <input className={fieldClass} type="number" step="0.05" min="0.05" max="1" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 词典类型
                 <select className={fieldClass} value={dictKind} onChange={(e) => setDictKind(e.target.value)}>
                   {DICT_KINDS.map((v) => <option key={v} value={v}>{v || '无'}</option>)}
                 </select>
               </label>
             </div>
-            <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               词典词条（每行一条，选填）
               <textarea className={fieldClass} rows={3} value={dictionary} onChange={(e) => setDictionary(e.target.value)} />
             </label>
             <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-3">
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 字节扫描最小长度
                 <input className={fieldClass} type="number" min="0" value={minLen} onChange={(e) => setMinLen(e.target.value)} />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 字节扫描最大长度
                 <input className={fieldClass} type="number" min="0" value={maxLen} onChange={(e) => setMaxLen(e.target.value)} />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 前缀字节（逗号分隔）
                 <input className={fieldClass} value={prefixBytes} onChange={(e) => setPrefixBytes(e.target.value)} />
               </label>
             </div>
-            <label className="flex items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)]">
+            <label className="flex items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg-2)]">
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
               启用该规则
             </label>

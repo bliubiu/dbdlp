@@ -17,7 +17,7 @@ export const Table = React.forwardRef<
   <div className="w-full overflow-x-auto">
     <table
       ref={ref}
-      className={cn('w-full caption-bottom border-collapse text-[var(--text-sm)]', className)}
+      className={cn('w-full caption-bottom border-collapse text-[length:var(--text-sm)]', className)}
       {...props}
     />
   </div>
@@ -30,7 +30,7 @@ export const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn('sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]', className)}
+    className={cn('sticky top-0 z-[var(--z-sticky)] border-b border-[var(--border-soft)] bg-[var(--table-header-bg)]', className)}
     {...props}
   />
 ));
@@ -71,7 +71,7 @@ export const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      'h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]',
+      'h-[var(--table-row-h)] whitespace-nowrap px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]',
       className,
     )}
     {...props}
@@ -101,7 +101,7 @@ export function NumericCell({
 }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <TableCell
-      className={cn('text-right font-[var(--font-mono)] tabular-nums', className)}
+      className={cn('text-right font-[family-name:var(--font-mono)] tabular-nums', className)}
       {...props}
     />
   );
@@ -129,7 +129,7 @@ export function SortableHead({
       <button
         type="button"
         onClick={onSort}
-        className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)]"
+        className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)]"
       >
         {label}
         <span aria-hidden="true" className="text-[var(--meta)]">
@@ -154,7 +154,7 @@ export function TableEmptyRow({
     <TableRow>
       <TableCell colSpan={colSpan} className="h-[120px] text-center">
         <div className="flex flex-col items-center gap-[var(--space-2)]">
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">{message}</p>
+          <p className="text-[length:var(--text-sm)] text-[var(--muted)]">{message}</p>
           {action}
         </div>
       </TableCell>

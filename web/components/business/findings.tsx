@@ -91,7 +91,7 @@ export function RiskBadge({ level }: { level: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-[var(--space-1)] whitespace-nowrap rounded-[var(--badge-radius)] border px-[var(--badge-padding-x)] py-[var(--badge-padding-y)] text-[var(--text-xs)] font-[var(--weight-emphasize)]',
+        'inline-flex items-center gap-[var(--space-1)] whitespace-nowrap rounded-[var(--badge-radius)] border px-[var(--badge-padding-x)] py-[var(--badge-padding-y)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)]',
         cls,
       )}
     >
@@ -108,7 +108,7 @@ export function HitRatioCell({ ratio }: { ratio: number }) {
   const pct = Math.max(0, Math.min(100, Math.round((ratio > 1 ? ratio : ratio * 100) * 10) / 10));
   return (
     <span className="flex items-center justify-end gap-[var(--space-2)]">
-      <span className="font-[var(--font-mono)] tabular-nums text-[var(--fg-2)]">
+      <span className="font-[family-name:var(--font-mono)] tabular-nums text-[var(--fg-2)]">
         {formatPercent(ratio)}
       </span>
       <span
@@ -144,7 +144,7 @@ export function MaskedSampleCell({ value }: { value: string }) {
     <span className="inline-flex items-center gap-[var(--space-1)]">
       <span
         title="样例已脱敏，平台不展示完整明文"
-        className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--sample-fg)]"
+        className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]"
       >
         {value || '—'}
       </span>
@@ -197,7 +197,7 @@ export function FindingFacetPanel({
         <div className="flex min-w-[240px] flex-1 flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-keyword"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             表名 / 字段名关键字
           </label>
@@ -212,7 +212,7 @@ export function FindingFacetPanel({
         <div className="flex w-[150px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-risk"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             风险等级
           </label>
@@ -235,7 +235,7 @@ export function FindingFacetPanel({
         <div className="flex w-[150px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-review"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             复核状态
           </label>
@@ -256,7 +256,7 @@ export function FindingFacetPanel({
         <div className="flex w-[220px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-task"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             所属任务
           </label>
@@ -346,7 +346,7 @@ export function BatchActionBar({
   if (selectedCount === 0) return null;
   return (
     <div className="sticky top-[var(--space-2)] z-[var(--z-sticky)] flex flex-wrap items-center gap-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-[var(--space-3)] py-[var(--space-2)]">
-      <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+      <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
         已选中 {selectedCount} 个字段
       </span>
       <Button variant="secondary" size="sm" disabled={exportDisabled} onClick={onExport}>
@@ -356,7 +356,7 @@ export function BatchActionBar({
       <Button variant="ghost" size="sm" onClick={onClear}>
         取消选择
       </Button>
-      <span className="text-[var(--text-xs)] text-[var(--muted)]">
+      <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
         批量复核需逐条提交；导出会生成后端报告产物并记录审计
       </span>
     </div>
@@ -400,7 +400,7 @@ export function FindingTable({
       <button
         type="button"
         onClick={() => onSort(columnId)}
-        className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+        className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
       >
         {label}
         <ArrowUpDown
@@ -435,19 +435,19 @@ export function FindingTable({
       columnHelper.accessor('instanceId', {
         header: () => SortableHeader('实例', 'instanceId'),
         cell: (info) => (
-          <span className="font-[var(--font-mono)] text-[var(--text-xs)]">{info.getValue()}</span>
+          <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{info.getValue()}</span>
         ),
       }),
       columnHelper.accessor('schemaName', {
         header: () => SortableHeader('模式', 'schemaName'),
         cell: (info) => (
-          <span className="font-[var(--font-mono)] text-[var(--text-xs)]">{info.getValue()}</span>
+          <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{info.getValue()}</span>
         ),
       }),
       columnHelper.accessor('tableName', {
         header: () => SortableHeader('表名', 'tableName'),
         cell: (info) => (
-          <span title={info.getValue()} className="block max-w-[180px] truncate font-[var(--font-mono)] text-[var(--text-xs)]">
+          <span title={info.getValue()} className="block max-w-[180px] truncate font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
             {info.getValue()}
           </span>
         ),
@@ -455,7 +455,7 @@ export function FindingTable({
       columnHelper.accessor('columnName', {
         header: () => SortableHeader('字段名', 'columnName'),
         cell: (info) => (
-          <span className="rounded-[var(--radius-sm)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--sample-fg)]">
+          <span className="rounded-[var(--radius-sm)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]">
             {info.getValue()}
           </span>
         ),
@@ -463,7 +463,7 @@ export function FindingTable({
       columnHelper.accessor('columnComment', {
         header: '字段注释',
         cell: (info) => (
-          <span title={info.getValue()} className="block max-w-[200px] truncate text-[var(--text-xs)] text-[var(--muted)]">
+          <span title={info.getValue()} className="block max-w-[200px] truncate text-[length:var(--text-xs)] text-[var(--muted)]">
             {info.getValue() || '—'}
           </span>
         ),
@@ -471,7 +471,7 @@ export function FindingTable({
       columnHelper.accessor('dataType', {
         header: () => SortableHeader('字段类型', 'dataType'),
         cell: (info) => (
-          <span className="font-[var(--font-mono)] text-[var(--text-xs)]">{info.getValue()}</span>
+          <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{info.getValue()}</span>
         ),
       }),
       columnHelper.accessor('sensitiveTypes', {
@@ -498,7 +498,7 @@ export function FindingTable({
         id: 'sampleHit',
         header: () => SortableHeader('命中/样本', 'sampleHit'),
         cell: ({ row }) => (
-          <span className="font-[var(--font-mono)] tabular-nums text-[var(--text-xs)] text-[var(--fg-2)]">
+          <span className="font-[family-name:var(--font-mono)] tabular-nums text-[length:var(--text-xs)] text-[var(--fg-2)]">
             {row.original.sampleHit} / {row.original.sampleTotal}
           </span>
         ),
@@ -510,7 +510,7 @@ export function FindingTable({
           if (isSemanticFinding(info.row.original.sensitiveTypes)) {
             return (
               <span
-                className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]"
+                className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]"
                 title="语义类命中（人名/公司名/地址）无结构化校验，建议人工确认是否真实敏感"
               >
                 <CircleDot size={12} aria-hidden="true" />
@@ -519,12 +519,12 @@ export function FindingTable({
             );
           }
           return info.getValue() ? (
-            <span className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--success)]">
+            <span className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--success)]">
               <CircleCheck size={12} aria-hidden="true" />
               通过
             </span>
           ) : (
-            <span className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--danger)]">
+            <span className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--danger)]">
               <CircleX size={12} aria-hidden="true" />
               未通过
             </span>
@@ -542,7 +542,7 @@ export function FindingTable({
       columnHelper.accessor('storageForm', {
         header: '存储形态',
         cell: (info) => (
-          <span className="text-[var(--text-xs)] text-[var(--fg-2)]">
+          <span className="text-[length:var(--text-xs)] text-[var(--fg-2)]">
             {STORAGE_FORM_LABEL[info.getValue() as StorageForm] ?? '—'}
           </span>
         ),
@@ -584,7 +584,7 @@ export function FindingTable({
       columnHelper.accessor('updatedAt', {
         header: () => SortableHeader('最后扫描', 'updatedAt'),
         cell: (info) => (
-          <span title={formatDateTime(info.getValue())} className="text-[var(--text-xs)] text-[var(--muted)]">
+          <span title={formatDateTime(info.getValue())} className="text-[length:var(--text-xs)] text-[var(--muted)]">
             {formatRelative(info.getValue())}
           </span>
         ),
@@ -647,14 +647,14 @@ export function FindingTable({
     <Card>
       <CardContent className="p-0">
         <div className="w-full overflow-x-auto">
-          <table className="w-full border-collapse text-[var(--text-sm)]">
+          <table className="w-full border-collapse text-[length:var(--text-sm)]">
             <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => (
                     <th
                       key={header.id}
-                      className="h-[var(--table-row-h)] whitespace-nowrap px-[var(--space-3)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
+                      className="h-[var(--table-row-h)] whitespace-nowrap px-[var(--space-3)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
                     >
                       {header.isPlaceholder
                         ? null
@@ -670,8 +670,8 @@ export function FindingTable({
                   <td colSpan={table.getVisibleLeafColumns().length} className="h-[180px] text-center">
                     <div className="flex flex-col items-center gap-[var(--space-2)]">
                       <Inbox size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                      <p className="text-[var(--text-sm)] text-[var(--muted)]">当前筛选条件下没有命中字段</p>
-                      <p className="text-[var(--text-xs)] text-[var(--meta)]">
+                      <p className="text-[length:var(--text-sm)] text-[var(--muted)]">当前筛选条件下没有命中字段</p>
+                      <p className="text-[length:var(--text-xs)] text-[var(--meta)]">
                         调整筛选条件，或先在扫描任务中完成一次识别
                       </p>
                     </div>
@@ -731,7 +731,7 @@ export function FindingDensitySwitch({
           onClick={() => onChange(option.value)}
           aria-pressed={density === option.value}
           className={cn(
-            'min-h-[28px] rounded-[var(--radius-sm)] px-[var(--space-2)] text-[var(--text-xs)] font-[var(--weight-emphasize)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
+            'min-h-[28px] rounded-[var(--radius-sm)] px-[var(--space-2)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
             density === option.value
               ? 'bg-[var(--surface)] text-[var(--fg)]'
               : 'text-[var(--muted)] hover:text-[var(--fg)]',
@@ -749,7 +749,7 @@ export function FindingDensitySwitch({
 /** 台账口径说明 */
 export function FindingScopeHint() {
   return (
-    <p className="flex items-start gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="flex items-start gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       <EyeOff size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
       掩码样例只展示脱敏值，平台不展示完整明文；导出走服务端流式生成并记录审计。
     </p>

@@ -123,8 +123,8 @@ export function ImportDropzone({
           }
         >
           <FileSpreadsheet size={24} aria-hidden="true" className="text-[var(--muted)]" />
-          <p className="text-[var(--text-sm)] text-[var(--fg)]">把文件拖到这里，或从本机选择</p>
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="text-[length:var(--text-sm)] text-[var(--fg)]">把文件拖到这里，或从本机选择</p>
+          <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
             Excel 模板含字段说明；YAML 文件按 dataSources 列表组织
           </p>
           <input
@@ -150,10 +150,10 @@ export function ImportDropzone({
 
         {fileName ? (
           <div className="flex items-center justify-between gap-[var(--space-3)] rounded-[var(--radius-sm)] border border-[var(--border-soft)] px-[var(--space-3)] py-[var(--space-2)]">
-            <span className="flex min-w-0 items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg)]">
+            <span className="flex min-w-0 items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg)]">
               <FileBraces size={16} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
-              <span className="truncate font-[var(--font-mono)]">{fileName}</span>
-              <span className="shrink-0 text-[var(--text-xs)] text-[var(--muted)]">{formatBytes(fileSize)}</span>
+              <span className="truncate font-[family-name:var(--font-mono)]">{fileName}</span>
+              <span className="shrink-0 text-[length:var(--text-xs)] text-[var(--muted)]">{formatBytes(fileSize)}</span>
             </span>
             <Button
               type="button"
@@ -216,7 +216,7 @@ export function ImportProgressPanel({
                 <span
                   aria-hidden="true"
                   className={
-                    'mt-[2px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border text-[var(--text-xs)] ' +
+                    'mt-[2px] flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[var(--radius-pill)] border text-[length:var(--text-xs)] ' +
                     (done
                       ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
                       : active
@@ -229,13 +229,13 @@ export function ImportProgressPanel({
                 <span className="flex flex-col gap-[2px]">
                   <span
                     className={
-                      'text-[var(--text-sm)] font-[var(--weight-emphasize)] ' +
+                      'text-[length:var(--text-sm)] font-[var(--weight-emphasize)] ' +
                       (active ? 'text-[var(--fg)]' : 'text-[var(--fg-2)]')
                     }
                   >
                     {stage.title}
                   </span>
-                  <span className="text-[var(--text-xs)] text-[var(--muted)]">{stage.desc}</span>
+                  <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{stage.desc}</span>
                 </span>
               </li>
             );
@@ -247,8 +247,8 @@ export function ImportProgressPanel({
         ) : null}
 
         {fileName ? (
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">
-            当前文件：<span className="font-[var(--font-mono)]">{fileName}</span>
+          <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
+            当前文件：<span className="font-[family-name:var(--font-mono)]">{fileName}</span>
           </p>
         ) : null}
       </CardContent>
@@ -278,9 +278,9 @@ export function ImportResultSummary({
       {items.map((item) => (
         <Card key={item.label}>
           <CardContent className="flex flex-col gap-[var(--space-1)] p-[var(--card-padding)]">
-            <span className="text-[var(--text-xs)] text-[var(--muted)]">{item.label}</span>
+            <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{item.label}</span>
             <span
-              className="font-[var(--font-mono)] text-[var(--text-2xl)] font-[var(--weight-announce)] tabular-nums leading-[var(--leading-tight)]"
+              className="font-[family-name:var(--font-mono)] text-[length:var(--text-2xl)] font-[var(--weight-announce)] tabular-nums leading-[var(--leading-tight)]"
               style={{ color: item.tone }}
             >
               {item.value}
@@ -315,10 +315,10 @@ export function ImportResultGrid({
           <CardDescription>逐条通过连接测试并写入后端存储库的数据源</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="font-[var(--font-mono)] text-[var(--text-3xl)] font-[var(--weight-announce)] tabular-nums text-[var(--success)]">
+          <p className="font-[family-name:var(--font-mono)] text-[length:var(--text-3xl)] font-[var(--weight-announce)] tabular-nums text-[var(--success)]">
             {succeeded}
           </p>
-          <p className="mt-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             占解析总行数 {total > 0 ? Math.round((succeeded / total) * 100) : 0}%
           </p>
         </CardContent>
@@ -333,10 +333,10 @@ export function ImportResultGrid({
           <CardDescription>连接测试未通过或字段不合规的行，整条不落库</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="font-[var(--font-mono)] text-[var(--text-3xl)] font-[var(--weight-announce)] tabular-nums text-[var(--danger)]">
+          <p className="font-[family-name:var(--font-mono)] text-[length:var(--text-3xl)] font-[var(--weight-announce)] tabular-nums text-[var(--danger)]">
             {failed}
           </p>
-          <p className="mt-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             失败原因逐行列在下方清单，可按原因修正后重新导入
           </p>
         </CardContent>
@@ -376,7 +376,7 @@ export function ImportErrorPanel({
             <TriangleExclamationPoint size={20} aria-hidden="true" />
             失败行清单（{errors.length} 行）
           </CardTitle>
-          <span className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+          <span className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             {open ? '收起明细' : '展开明细'}
             {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
           </span>
@@ -404,7 +404,7 @@ export function ImportErrorPanel({
                     <span className="text-[var(--fg)]">{item.row}</span>
                   </NumericCell>
                   {hasName ? (
-                    <TableCell className="font-[var(--font-mono)] text-[var(--fg-2)]">
+                    <TableCell className="font-[family-name:var(--font-mono)] text-[var(--fg-2)]">
                       {item.name ?? '—'}
                     </TableCell>
                   ) : null}
@@ -485,7 +485,7 @@ export function ImportPhaseNotice({
 /** 跳过的行标记（用于结果说明） */
 export function SkippedHint() {
   return (
-    <span className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <span className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       <CircleSlash2 size={14} aria-hidden="true" />
       重复导入同一实例标识时按幂等去重处理，不产生重复数据源
     </span>

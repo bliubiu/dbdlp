@@ -20,6 +20,7 @@ import {
   ReportMaskingHint,
   ReportTable,
 } from '@/components/business/reports';
+import { PageHeader } from '@/components/shell/PageHeader';
 import type { ReportFormat } from '@/types/api';
 
 export default function ReportsPage() {
@@ -53,32 +54,29 @@ export default function ReportsPage() {
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
-      {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>报告中心</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            按扫描任务生成 Excel 台账、HTML 审计报告与 JSON 明细
-          </p>
-          <ReportMaskingHint />
-        </div>
-        <div className="flex items-center gap-[var(--space-2)]">
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={store.loading}
-            onClick={() => void store.fetchList()}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            刷新
-          </Button>
-          <Button size="sm" onClick={() => setDialogOpen(true)}>
-            <Plus size={16} aria-hidden="true" />
-            生成报告
-          </Button>
-        </div>
-      </div>
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
+      <PageHeader
+        title="报告中心"
+        description="按扫描任务生成 Excel 台账、HTML 审计报告与 JSON 明细"
+        hint={<ReportMaskingHint />}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={store.loading}
+              onClick={() => void store.fetchList()}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              刷新
+            </Button>
+            <Button size="sm" onClick={() => setDialogOpen(true)}>
+              <Plus size={16} aria-hidden="true" />
+              生成报告
+            </Button>
+          </>
+        }
+      />
 
       {store.error ? (
         <Alert tone="danger" title="报告列表加载失败">
@@ -104,7 +102,7 @@ export default function ReportsPage() {
 
       {/* 分页 */}
       <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <span className="text-[var(--text-xs)] text-[var(--muted)]">
+        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
           共 {store.total} 条，当前第 {store.page} / {totalPages} 页
         </span>
         <div className="flex items-center gap-[var(--space-2)]">

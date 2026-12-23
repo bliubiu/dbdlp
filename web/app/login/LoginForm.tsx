@@ -60,22 +60,29 @@ export function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-[var(--gutter-phone)]">
-      <div className="w-full max-w-[400px]">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--bg)] px-[var(--gutter-phone)] py-[var(--space-10)]">
+      {/* 顶部藏青实色细带：登录页唯一的结构性品牌锚点（无渐变、无发光） */}
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[6px] bg-[var(--surface-brand)]" />
+
+      <div className="page-enter w-full max-w-[420px]">
         {/* 品牌标识 */}
-        <div className="mb-[var(--space-6)] flex flex-col items-center gap-[var(--space-2)] text-center">
-          <span className="inline-flex h-[48px] w-[48px] items-center justify-center rounded-[var(--radius-lg)] bg-[var(--surface-brand)]">
-            <ShieldCheck size={24} className="text-[var(--fg-on-brand)]" aria-hidden="true" />
+        <div className="mb-[var(--space-6)] flex flex-col items-center gap-[var(--space-3)] text-center">
+          <span className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border-on-brand)] bg-[var(--surface-brand)]">
+            <ShieldCheck size={26} className="text-[var(--fg-on-brand)]" aria-hidden="true" />
           </span>
-          <h1 className="text-[var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]">
-            数据库敏感数据扫描发现平台
-          </h1>
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">管理员登录</p>
+          <div className="flex flex-col gap-[6px]">
+            <h1 className="text-balance text-[length:var(--text-lg)] font-[var(--weight-announce)] tracking-[var(--tracking-display)] text-[var(--fg)]">
+              数据库敏感数据扫描发现平台
+            </h1>
+            <p className="font-[family-name:var(--font-mono)] text-[11px] text-[var(--meta)]">
+              dbdlp · 管理员登录
+            </p>
+          </div>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="flex flex-col gap-[var(--space-4)] rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--surface)] p-[var(--space-6)]"
+          className="flex flex-col gap-[var(--space-4)] rounded-[var(--radius-xl)] bg-[var(--surface)] p-[var(--space-6)] shadow-[var(--elev-raised)] sm:p-[var(--space-8)]"
           noValidate
         >
           {/* 改密成功后的引导提示 */}
@@ -152,11 +159,15 @@ export function LoginForm() {
             )}
           </Button>
 
-          <p className="flex items-start gap-[var(--space-2)] text-[var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
+          <p className="flex items-start gap-[var(--space-2)] border-t border-[var(--border-soft)] pt-[var(--space-3)] text-[length:var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
             <Info size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
             <span>连续登录失败由服务端递增锁定；本期为单管理员会话，不接入企业身份源。</span>
           </p>
         </form>
+
+        <p className="mt-[var(--space-5)] text-center text-[11px] tracking-[var(--tracking-small)] text-[var(--meta)]">
+          只读采集 · 字段级识别 · 报告留痕
+        </p>
       </div>
     </div>
   );

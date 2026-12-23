@@ -23,6 +23,7 @@ import {
   SkippedHint,
 } from '@/components/business/import';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { PageHeader } from '@/components/shell/PageHeader';
 
 export default function DataSourceImportPage() {
   const store = useImportStore();
@@ -56,39 +57,36 @@ export default function DataSourceImportPage() {
   const hasFile = store.fileName.length > 0;
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>批量导入</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            通过 Excel 或 YAML 批量接入数据源；逐条连接测试，通过的行入库，失败行不入库
-          </p>
-        </div>
-        <div className="flex items-center gap-[var(--space-2)]">
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={templateBusy === 'excel'}
-            disabled={templateBusy !== null}
-            onClick={() => void handleTemplate('excel')}
-          >
-            <FileSpreadsheet size={16} aria-hidden="true" />
-            下载 Excel 模板
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={templateBusy === 'yaml'}
-            disabled={templateBusy !== null}
-            onClick={() => void handleTemplate('yaml')}
-          >
-            <FileBraces size={16} aria-hidden="true" />
-            下载 YAML 模板
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="批量导入"
+        description="通过 Excel 或 YAML 批量接入数据源；逐条连接测试，通过的行入库，失败行不入库"
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={templateBusy === 'excel'}
+              disabled={templateBusy !== null}
+              onClick={() => void handleTemplate('excel')}
+            >
+              <FileSpreadsheet size={16} aria-hidden="true" />
+              下载 Excel 模板
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={templateBusy === 'yaml'}
+              disabled={templateBusy !== null}
+              onClick={() => void handleTemplate('yaml')}
+            >
+              <FileBraces size={16} aria-hidden="true" />
+              下载 YAML 模板
+            </Button>
+          </>
+        }
+      />
 
       {templateError ? (
         <Alert tone="danger" title="模板下载失败">
@@ -126,7 +124,7 @@ export default function DataSourceImportPage() {
           <Button variant="ghost" size="md" onClick={() => store.reset()}>
             重新选择文件
           </Button>
-          <span className="text-[var(--text-xs)] text-[var(--muted)]">
+          <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
             提交后服务端逐行做连接测试，行数较多时耗时较长
           </span>
         </div>

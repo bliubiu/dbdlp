@@ -19,9 +19,9 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--card-fg)]',
+      'rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-bg)] text-[var(--card-fg)] transition-[border-color,transform] duration-[var(--motion-base)] ease-[var(--ease-standard)]',
       interactive
-        ? 'transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] hover:border-[var(--card-border-hover)]'
+        ? 'hover:-translate-y-px hover:border-[var(--card-border-hover)]'
         : '',
       className,
     )}
@@ -48,7 +48,7 @@ export const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      'text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)] leading-[var(--leading-tight)]',
+      'text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)] leading-[var(--leading-tight)]',
       className,
     )}
     {...props}
@@ -62,7 +62,7 @@ export const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn('text-[var(--text-xs)] text-[var(--muted)]', className)}
+    className={cn('text-[length:var(--text-xs)] text-[var(--muted)]', className)}
     {...props}
   />
 ));
@@ -113,7 +113,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-[var(--space-1)] whitespace-nowrap rounded-[var(--badge-radius)] border px-[var(--badge-padding-x)] py-[var(--badge-padding-y)] text-[var(--text-xs)] font-[var(--weight-emphasize)] leading-[var(--leading-compact)]',
+        'inline-flex items-center gap-[var(--space-1)] whitespace-nowrap rounded-[var(--badge-radius)] border px-[var(--badge-padding-x)] py-[var(--badge-padding-y)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] leading-[var(--leading-compact)]',
         BADGE_TONE[tone],
         className,
       )}
@@ -144,7 +144,7 @@ export function Alert({
     <div
       role="alert"
       className={cn(
-        'flex flex-col gap-[var(--space-1)] rounded-[var(--radius-md)] border px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)]',
+        'flex flex-col gap-[var(--space-1)] rounded-[var(--radius-md)] border px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)]',
         ALERT_TONE[tone],
         className,
       )}
@@ -184,7 +184,7 @@ export function Progress({
           style={{ width: `${pct}%` }}
         />
       </div>
-      {label ? <span className="text-[var(--text-xs)] text-[var(--muted)]">{label}</span> : null}
+      {label ? <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{label}</span> : null}
     </div>
   );
 }

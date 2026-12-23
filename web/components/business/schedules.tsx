@@ -21,7 +21,7 @@ import { formatDateTime } from '@/lib/format';
 import type { DataSource, ScanSchedule, ScheduleWriteInput } from '@/types/api';
 
 const fieldClass =
-  'w-full rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]';
+  'w-full rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--fg)]';
 
 /** 定时扫描计划卡片：任务页底部挂载 */
 export function ScheduleCard({ datasources }: { datasources: DataSource[] }) {
@@ -160,27 +160,27 @@ export function ScheduleCard({ datasources }: { datasources: DataSource[] }) {
         {creating ? (
           <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--border-soft)] p-[var(--space-3)]">
             <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-3">
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 计划名称 *
                 <input className={fieldClass} value={form.name} placeholder="例如：夜间全量体检"
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 周期表达式 *
                 <input className={fieldClass} value={form.cronExpr} placeholder="02:00／每 30 分钟／每 6 小时"
                   onChange={(e) => setForm((p) => ({ ...p, cronExpr: e.target.value }))} />
               </label>
-              <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+              <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
                 任务并发数（1~8）
                 <input className={fieldClass} type="number" min={1} max={8} value={form.parallel}
                   onChange={(e) => setForm((p) => ({ ...p, parallel: Number(e.target.value) || 3 }))} />
               </label>
             </div>
             <div className="flex flex-col gap-[var(--space-1)]">
-              <span className="text-[var(--text-xs)] text-[var(--muted)]">扫描数据源（已选 {form.selected.size} 个）</span>
+              <span className="text-[length:var(--text-xs)] text-[var(--muted)]">扫描数据源（已选 {form.selected.size} 个）</span>
               <div className="grid grid-cols-1 gap-[var(--space-1)] sm:grid-cols-2 lg:grid-cols-3">
                 {datasources.map((ds) => (
-                  <label key={ds.id} className="flex items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)]">
+                  <label key={ds.id} className="flex items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg-2)]">
                     <input type="checkbox" checked={form.selected.has(ds.id)} onChange={() => toggleSelect(ds.id)} />
                     {ds.displayName}
                   </label>
@@ -206,21 +206,21 @@ export function ScheduleCard({ datasources }: { datasources: DataSource[] }) {
             <Skeleton className="h-[36px] w-full" />
           </>
         ) : plans.length === 0 ? (
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
+          <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
             暂无扫描计划。点击下方按钮创建周期性自动扫描。
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[var(--text-sm)]">
+            <table className="w-full border-collapse text-[length:var(--text-sm)]">
               <thead>
                 <tr className="bg-[var(--table-header-bg)]">
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">名称</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">数据源</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">周期</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">状态</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">下次触发</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">最近触发</th>
-                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">操作</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">名称</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">数据源</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">周期</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">状态</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">下次触发</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">最近触发</th>
+                  <th className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]">操作</th>
                 </tr>
               </thead>
               <tbody>

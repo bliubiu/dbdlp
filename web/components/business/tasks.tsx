@@ -101,11 +101,11 @@ export function TaskFilterBar({
 }) {
   return (
     <Card>
-      <CardContent className="flex flex-wrap items-end gap-[var(--space-3)] p-[var(--space-4)]">
+      <CardContent className="flex flex-wrap items-end gap-[var(--space-3)] p-[var(--card-padding)]">
         <div className="flex min-w-[180px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="task-status"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             任务状态
           </label>
@@ -128,7 +128,7 @@ export function TaskFilterBar({
         <div className="flex min-w-[200px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="task-datasource"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             数据源
           </label>
@@ -177,7 +177,7 @@ export function TaskTable({
         cell: ({ row }) => (
           <Link
             href={`/tasks/${row.original.id}`}
-            className="font-[var(--font-mono)] text-[var(--fg)] underline-offset-2 hover:underline"
+            className="font-[family-name:var(--font-mono)] text-[var(--fg)] underline-offset-2 hover:underline"
           >
             {row.original.id}
           </Link>
@@ -187,7 +187,7 @@ export function TaskTable({
         id: 'dataSource',
         header: '数据源',
         cell: ({ row }) => (
-          <span className="font-[var(--font-mono)] text-[var(--fg-2)]">
+          <span className="font-[family-name:var(--font-mono)] text-[var(--fg-2)]">
             {row.original.dataSourceName ?? row.original.dataSourceId}
           </span>
         ),
@@ -201,7 +201,7 @@ export function TaskTable({
         header: '规则版本',
         cell: ({ row }) =>
           row.original.ruleVersion ? (
-            <span className="inline-flex items-center gap-[var(--space-1)] font-[var(--font-mono)] text-[var(--text-xs)] text-[var(--fg-2)]">
+            <span className="inline-flex items-center gap-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--fg-2)]">
               <GitBranch size={12} aria-hidden="true" />
               {row.original.ruleVersion}
             </span>
@@ -213,7 +213,7 @@ export function TaskTable({
         id: 'summary',
         header: '命中 / 总列',
         cell: ({ row }) => (
-          <span className="font-[var(--font-mono)] tabular-nums text-[var(--fg-2)]">
+          <span className="font-[family-name:var(--font-mono)] tabular-nums text-[var(--fg-2)]">
             {row.original.summary?.hitColumns ?? 0} / {row.original.summary?.totalColumns ?? 0}
           </span>
         ),
@@ -285,14 +285,14 @@ export function TaskTable({
   return (
     <Card>
       <CardContent className="p-0">
-        <table className="w-full border-collapse text-[var(--text-sm)]">
+        <table className="w-full border-collapse text-[length:var(--text-sm)]">
           <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
+                    className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
                   >
                     {header.isPlaceholder
                       ? null
@@ -308,8 +308,8 @@ export function TaskTable({
                 <td colSpan={columns.length} className="h-[160px] text-center">
                   <div className="flex flex-col items-center gap-[var(--space-2)]">
                     <ScanSearch size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                    <p className="text-[var(--text-sm)] text-[var(--muted)]">还没有扫描任务</p>
-                    <p className="text-[var(--text-xs)] text-[var(--meta)]">
+                    <p className="text-[length:var(--text-sm)] text-[var(--muted)]">还没有扫描任务</p>
+                    <p className="text-[length:var(--text-xs)] text-[var(--meta)]">
                       发起任务前请先完成数据源配置与连接测试
                     </p>
                   </div>
@@ -469,7 +469,7 @@ export function NewTaskDialog({
           <div
             role="status"
             aria-live="polite"
-            className="mb-[var(--space-3)] flex shrink-0 items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-xs)] text-[var(--fg)]"
+            className="mb-[var(--space-3)] flex shrink-0 items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--fg)]"
           >
             <LoaderCircle size={14} aria-hidden="true" className="shrink-0 animate-spin" />
             <span>
@@ -481,7 +481,7 @@ export function NewTaskDialog({
         ) : error ? (
           <p
             role="alert"
-            className="mb-[var(--space-3)] shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--danger)]"
+            className="mb-[var(--space-3)] shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--danger)]"
           >
             {error}
           </p>
@@ -513,7 +513,7 @@ export function NewTaskDialog({
                       className="pl-[28px]"
                     />
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--fg-2)]">
+                  <label className="inline-flex cursor-pointer items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--fg-2)]">
                     <Checkbox
                       checked={onlyOk}
                       disabled={pending}
@@ -526,15 +526,15 @@ export function NewTaskDialog({
 
                 <div className="max-h-[168px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] p-[var(--space-2)]">
                   {datasources.length === 0 ? (
-                    <p className="py-[var(--space-2)] text-[var(--text-sm)] text-[var(--muted)]">
+                    <p className="py-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--muted)]">
                       暂无数据源，请先在「数据源管理」创建
                     </p>
                   ) : filteredDatasources.length === 0 ? (
                     <div className="flex flex-col items-center gap-[var(--space-1)] py-[var(--space-3)] text-center">
-                      <p className="text-[var(--text-sm)] text-[var(--muted)]">没有符合筛选条件的数据源</p>
+                      <p className="text-[length:var(--text-sm)] text-[var(--muted)]">没有符合筛选条件的数据源</p>
                       <button
                         type="button"
-                        className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2"
+                        className="text-[length:var(--text-xs)] text-[var(--accent)] underline underline-offset-2"
                         onClick={() => {
                           setKeyword('');
                           setOnlyOk(false);
@@ -564,7 +564,7 @@ export function NewTaskDialog({
                                 onCheckedChange={() => toggleDataSource(item.id)}
                                 aria-label={`选择数据源 ${item.displayName}`}
                               />
-                              <span className="truncate text-[var(--text-sm)] text-[var(--fg)]">
+                              <span className="truncate text-[length:var(--text-sm)] text-[var(--fg)]">
                                 {item.displayName}
                               </span>
                             </span>
@@ -587,14 +587,14 @@ export function NewTaskDialog({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
-                  <span className="text-[var(--text-xs)] text-[var(--muted)]">
+                  <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
                     已选 {draft.dataSourceIds.length} 个数据源 · 当前筛选命中 {filteredDatasources.length} 个（可用{' '}
                     {okDatasources.length} 个）
                   </span>
                   <button
                     type="button"
                     disabled={pending || filteredOk.length === 0}
-                    className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-[length:var(--text-xs)] text-[var(--accent)] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     onClick={toggleFilteredOk}
                   >
                     {allFilteredOkSelected ? '取消全选当前可用' : `全选当前可用（${filteredOk.length}）`}
@@ -673,7 +673,7 @@ export function NewTaskDialog({
             </Field>
           </div>
 
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
             {draft.dataSourceIds.length === 1
               ? '单数据源：发起后同步执行扫描，自动生成 HTML 审计报告，完成后自动打开任务详情。'
               : draft.dataSourceIds.length > 1
@@ -681,7 +681,7 @@ export function NewTaskDialog({
                 : '选择 1 个数据源将同步执行并自动打开任务详情；选择多个将后台并发执行。'}
           </p>
 
-          <p className="flex items-start gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="flex items-start gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--muted)]">
             <CalendarClock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
             建议在业务低峰期执行扫描任务，避免影响生产库读写。
           </p>
@@ -715,7 +715,7 @@ export function NewTaskDialog({
 /** 低峰提示（页面顶部） */
 export function TaskLowPeakHint() {
   return (
-    <p className="flex items-start gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="flex items-start gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       <CalendarClock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
       建议业务低峰期执行；采样行数默认 20，可在发起时覆盖。
     </p>
@@ -752,7 +752,7 @@ export function TaskCountCard({
         <Icon size={20} aria-hidden="true" className="text-[var(--muted)]" />
       </CardHeader>
       <CardContent>
-        <span className="font-[var(--font-mono)] text-[var(--text-2xl)] font-[var(--weight-announce)] tabular-nums text-[var(--fg)]">
+        <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-2xl)] font-[var(--weight-announce)] tabular-nums text-[var(--fg)]">
           {value}
         </span>
       </CardContent>

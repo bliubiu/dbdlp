@@ -22,6 +22,7 @@ import {
 } from '@/components/business/datasources';
 import type { DataSource } from '@/types/api';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { PageHeader } from '@/components/shell/PageHeader';
 
 export default function DataSourcesPage() {
   const store = useDataSourceStore();
@@ -76,25 +77,23 @@ export default function DataSourcesPage() {
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>数据源管理</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            配置资产数据源连接；连接测试通过才保存，凭据不出后端
-          </p>
-        </div>
-        <div className="flex items-center gap-[var(--space-2)]">
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/datasources/import">
-              <FileUp size={16} aria-hidden="true" />
-              批量导入
-            </Link>
-          </Button>
-          <CreateDataSourceButton />
-        </div>
-      </div>
+      <PageHeader
+        title="数据源管理"
+        description="配置资产数据源连接；连接测试通过才保存，凭据不出后端"
+        actions={
+          <>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/datasources/import">
+                <FileUp size={16} aria-hidden="true" />
+                批量导入
+              </Link>
+            </Button>
+            <CreateDataSourceButton />
+          </>
+        }
+      />
 
       {store.error ? (
         <Alert tone="danger" title="列表加载失败">
@@ -143,7 +142,7 @@ export default function DataSourcesPage() {
 
       {/* 分页（服务端分页，参数 page/limit） */}
       <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <span className="text-[var(--text-xs)] text-[var(--muted)]">
+        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
           共 {store.total} 条，当前第 {store.page} / {totalPages} 页
         </span>
         <div className="flex items-center gap-[var(--space-2)]">

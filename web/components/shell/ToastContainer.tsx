@@ -35,7 +35,7 @@ export function ToastContainer() {
             key={toast.id}
             role="status"
             className={cn(
-              'pointer-events-auto flex items-start gap-[var(--space-2)] rounded-[var(--radius-md)] border px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] shadow-[var(--toast-elev)]',
+              'pointer-events-auto flex items-start gap-[var(--space-2)] rounded-[var(--radius-md)] border px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)] shadow-[var(--toast-elev)]',
               style.cls,
             )}
           >

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/overlays';
+import { PageHeader } from '@/components/shell/PageHeader';
 import {
   ConnectionTestPanel,
   CredentialField,
@@ -159,19 +160,24 @@ export function DataSourceFormPage({ id }: { id?: string }) {
   };
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-2)]">
-          <Button variant="ghost" size="sm" asChild className="w-fit">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
+      <PageHeader
+        eyebrow={
+          <Button variant="ghost" size="sm" asChild className="-ml-[var(--space-2)] w-fit">
             <a href="/datasources">
               <ArrowLeft size={16} aria-hidden="true" />
               返回数据源列表
             </a>
           </Button>
-          <h1>{isEdit ? '编辑数据源' : '新建数据源'}</h1>
-        </div>
-        <StepIndicator steps={STEPS} current={store.step} />
-      </div>
+        }
+        title={isEdit ? '编辑数据源' : '新建数据源'}
+        description={
+          isEdit
+            ? '修改连接信息或扫描范围；凭据变更需重新连接测试'
+            : '按连接信息、扫描范围、确认提交三步完成接入；连接测试通过才保存'
+        }
+        actions={<StepIndicator steps={STEPS} current={store.step} />}
+      />
 
       <GateNotice />
 
@@ -189,7 +195,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>连接信息</CardTitle>
-                <p className="text-[var(--text-xs)] text-[var(--muted)]">
+                <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
                   {store.values.dialect === 'dameng'
                     ? '填写实例名称、主机端口与只读账号；达梦无需服务名/库名，密码仅做输入'
                     : '填写实例名称、主机端口、服务名与只读账号；密码仅做输入'}
@@ -222,7 +228,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
                           store.setValue('dialect', value as typeof store.values.dialect)
                         }
                       >
-                        <SelectTrigger id="ds-dialect-field" className="font-[var(--font-mono)]">
+                        <SelectTrigger id="ds-dialect-field" className="font-[family-name:var(--font-mono)]">
                           <SelectValue placeholder="选择数据库类型" />
                         </SelectTrigger>
                         <SelectContent>
@@ -255,7 +261,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
                       max={65535}
                       value={String(store.values.port)}
                       onChange={(e) => store.setValue('port', Number(e.target.value))}
-                      className="font-[var(--font-mono)]"
+                      className="font-[family-name:var(--font-mono)]"
                       aria-invalid={store.errors.port ? 'true' : undefined}
                       aria-describedby={store.errors.port ? 'ds-port-error' : undefined}
                     />
@@ -287,7 +293,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
                       value={store.values.username}
                       onChange={(e) => store.setValue('username', e.target.value)}
                       placeholder="仅接受只读权限账号"
-                      className="font-[var(--font-mono)]"
+                      className="font-[family-name:var(--font-mono)]"
                       aria-invalid={store.errors.username ? 'true' : undefined}
                       aria-describedby={store.errors.username ? 'ds-username-error' : undefined}
                     />
@@ -310,7 +316,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>扫描范围</CardTitle>
-                <p className="text-[var(--text-xs)] text-[var(--muted)]">
+                <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
                   留空表示扫描非系统模式；排除规则支持正则语法
                 </p>
               </CardHeader>
@@ -332,7 +338,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>确认提交</CardTitle>
-                <p className="text-[var(--text-xs)] text-[var(--muted)]">
+                <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
                   提交后由后端执行只读连接测试，测试未通过时整条配置不落库
                 </p>
               </CardHeader>
@@ -342,7 +348,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
                   message={store.testMessage}
                   latencyMs={store.testLatencyMs}
                 />
-                <p className="text-[var(--text-sm)] text-[var(--muted)]">
+                <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
                   点击「测试连接并保存」后进入连接校验流程；校验失败会给出中文失败分类与修正建议，
                   表单内容保留，不会丢失已填写的配置。
                 </p>

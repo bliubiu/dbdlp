@@ -11,7 +11,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[var(--bg)]">
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">正在加载登录页…</p>
+          <p className="text-[length:var(--text-sm)] text-[var(--muted)]">正在加载登录页…</p>
         </div>
       }
     >

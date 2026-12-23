@@ -13,6 +13,7 @@ import { useOverviewStore } from '@/stores/useOverviewStore';
 import { useTaskStore } from '@/stores/useTaskStore';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/primitives';
+import { PageHeader } from '@/components/shell/PageHeader';
 import {
   DataSourceStatusTable,
   OverviewKpiStrip,
@@ -32,28 +33,25 @@ export default function OverviewPage() {
   }, [fetchOverview, fetchTasks]);
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
-      {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>总览工作台</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            数据源、扫描任务与字段风险的当前视图快照
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            void fetchOverview();
-            void fetchTasks({ page: 1, limit: 50 });
-          }}
-          loading={overview.loading}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          刷新
-        </Button>
-      </div>
+    <div className="stagger-children flex flex-col gap-[var(--section-y-desktop)]">
+      <PageHeader
+        title="总览工作台"
+        description="数据源、扫描任务与字段风险的当前视图快照"
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void fetchOverview();
+              void fetchTasks({ page: 1, limit: 50 });
+            }}
+            loading={overview.loading}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            刷新
+          </Button>
+        }
+      />
 
       {overview.error ? (
         <Alert tone="danger" title="数据加载失败">

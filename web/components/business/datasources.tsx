@@ -70,11 +70,11 @@ export function DataSourceFilterBar({
 }) {
   return (
     <Card>
-      <CardContent className="flex flex-wrap items-end gap-[var(--space-3)] p-[var(--space-4)]">
+      <CardContent className="flex flex-wrap items-end gap-[var(--space-3)] p-[var(--card-padding)]">
         <div className="flex min-w-[240px] flex-1 flex-col gap-[var(--space-1)]">
           <label
             htmlFor="ds-keyword"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             实例名称 / 主机关键字
           </label>
@@ -88,7 +88,7 @@ export function DataSourceFilterBar({
         <div className="flex min-w-[160px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="ds-dialect"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             数据库方言
           </label>
@@ -129,7 +129,7 @@ export function BulkActionBar({
   if (selectedCount === 0) return null;
   return (
     <div className="sticky top-[var(--space-2)] z-[var(--z-sticky)] flex items-center gap-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-[var(--space-3)] py-[var(--space-2)]">
-      <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+      <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
         已选中 {selectedCount} 个数据源
       </span>
       <Button variant="secondary" size="sm" onClick={onTest}>
@@ -223,7 +223,7 @@ export function ConfirmDeleteDialog({
           </DialogDescription>
         </DialogHeader>
         {error ? (
-          <p role="alert" className="mb-[var(--space-3)] text-[var(--text-sm)] text-[var(--danger)]">
+          <p role="alert" className="mb-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--danger)]">
             {error}
           </p>
         ) : null}
@@ -299,24 +299,24 @@ export function DataSourceTable({
       }),
       columnHelper.accessor('dialect', {
         header: '方言',
-        cell: (info) => <span className="font-[var(--font-mono)]">{info.getValue()}</span>,
+        cell: (info) => <span className="font-[family-name:var(--font-mono)]">{info.getValue()}</span>,
       }),
       columnHelper.display({
         id: 'host',
         header: '主机:端口',
         cell: ({ row }) => (
-          <span className="font-[var(--font-mono)]">
+          <span className="font-[family-name:var(--font-mono)]">
             {row.original.host}:{row.original.port}
           </span>
         ),
       }),
       columnHelper.accessor('serviceName', {
         header: '服务名',
-        cell: (info) => <span className="font-[var(--font-mono)]">{info.getValue()}</span>,
+        cell: (info) => <span className="font-[family-name:var(--font-mono)]">{info.getValue()}</span>,
       }),
       columnHelper.accessor('username', {
         header: '只读账号',
-        cell: (info) => <span className="font-[var(--font-mono)]">{info.getValue()}</span>,
+        cell: (info) => <span className="font-[family-name:var(--font-mono)]">{info.getValue()}</span>,
       }),
       columnHelper.display({
         id: 'connectionState',
@@ -398,14 +398,14 @@ export function DataSourceTable({
   return (
     <Card>
       <CardContent className="p-0">
-        <table className="w-full border-collapse text-[var(--text-sm)]">
+        <table className="w-full border-collapse text-[length:var(--text-sm)]">
           <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
+                    className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
                   >
                     {header.isPlaceholder
                       ? null
@@ -421,18 +421,18 @@ export function DataSourceTable({
                 <td colSpan={columns.length} className="h-[160px] text-center">
                   <div className="flex flex-col items-center gap-[var(--space-2)]">
                     <Database size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                    <p className="text-[var(--text-sm)] text-[var(--muted)]">配置第一个数据源</p>
+                    <p className="text-[length:var(--text-sm)] text-[var(--muted)]">配置第一个数据源</p>
                     <div className="flex items-center gap-[var(--space-2)]">
                       <Link
                         href="/datasources/new"
-                        className="text-[var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
+                        className="text-[length:var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
                       >
                         新建数据源
                       </Link>
-                      <span className="text-[var(--text-sm)] text-[var(--meta)]">或</span>
+                      <span className="text-[length:var(--text-sm)] text-[var(--meta)]">或</span>
                       <Link
                         href="/datasources/import"
-                        className="inline-flex items-center gap-[var(--space-1)] text-[var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
+                        className="inline-flex items-center gap-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--accent)] underline underline-offset-2"
                       >
                         <Upload size={14} aria-hidden="true" />
                         批量导入

@@ -70,8 +70,8 @@ export function ChangePasswordForm() {
           <span className="inline-flex h-[48px] w-[48px] items-center justify-center rounded-[var(--radius-lg)] bg-[var(--surface-brand)]">
             <ShieldCheck size={24} className="text-[var(--fg-on-brand)]" aria-hidden="true" />
           </span>
-          <h1 className="text-[var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]">首次登录安全设置</h1>
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">请先修改初始密码，再使用新密码登录控制台</p>
+          <h1 className="text-[length:var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]">首次登录安全设置</h1>
+          <p className="text-[length:var(--text-xs)] text-[var(--muted)]">请先修改初始密码，再使用新密码登录控制台</p>
         </div>
 
         <form
@@ -168,7 +168,7 @@ export function ChangePasswordForm() {
             )}
           </Button>
 
-          <p className="flex items-start gap-[var(--space-2)] text-[var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
+          <p className="flex items-start gap-[var(--space-2)] text-[length:var(--text-xs)] leading-[var(--leading-compact)] text-[var(--muted)]">
             <Info size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
             <span>修改成功后当前会话立即失效，请使用新密码重新登录。</span>
           </p>

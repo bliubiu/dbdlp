@@ -201,14 +201,14 @@ export function ReportPreviewPage() {
 
             <section id="schema" className="flex flex-col gap-[var(--space-3)]">
               <h2>四、模式分布</h2>
-              <p className="text-[var(--text-sm)] text-[var(--muted)]">
+              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
                 模式分布见上一节图表，按模式聚合的字段数用于判断敏感数据集中在哪些模式。
               </p>
             </section>
 
             <section id="ledger" className="flex flex-col gap-[var(--space-3)]">
               <h2>五、字段台账</h2>
-              <p className="text-[var(--text-sm)] text-[var(--muted)]">
+              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
                 字段台账共 {findingsTotal || findings.length} 条，完整清单可在结果台账页按任务筛选后分页浏览，
                 或在报告中心下载 Excel 台账（含概览、字段台账、命中明细、复核记录、规则清单、任务记录六个 Sheet）。
               </p>
@@ -216,14 +216,14 @@ export function ReportPreviewPage() {
 
             <section id="hit" className="flex flex-col gap-[var(--space-3)]">
               <h2>六、命中明细</h2>
-              <p className="text-[var(--text-sm)] text-[var(--muted)]">
+              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
                 命中明细仅包含掩码值，可在字段明细页按字段逐条查看。
               </p>
             </section>
 
             <section id="review" className="flex flex-col gap-[var(--space-3)]">
               <h2>七、复核记录</h2>
-              <p className="text-[var(--text-sm)] text-[var(--muted)]">
+              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
                 复核结论与原始识别结论分开留存；导出时随 Excel 台账的「复核记录」Sheet 一并给出。
               </p>
             </section>

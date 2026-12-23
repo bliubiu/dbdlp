@@ -59,11 +59,11 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   if (!token) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-[var(--space-3)]">
-        <p className="text-[var(--text-sm)] text-[var(--muted)]">登录状态已失效，请重新登录</p>
+        <p className="text-[length:var(--text-sm)] text-[var(--muted)]">登录状态已失效，请重新登录</p>
         <button
           type="button"
           onClick={() => router.replace(`/login?next=${encodeURIComponent(pathname)}`)}
-          className="inline-flex h-[var(--btn-height)] items-center rounded-[var(--btn-radius)] bg-[var(--btn-primary-bg)] px-[var(--btn-padding-x)] text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--btn-primary-fg)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--btn-primary-bg-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+          className="inline-flex h-[var(--btn-height)] items-center rounded-[var(--btn-radius)] bg-[var(--btn-primary-bg)] px-[var(--btn-padding-x)] text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--btn-primary-fg)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--btn-primary-bg-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
         >
           前往登录
         </button>

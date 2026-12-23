@@ -14,18 +14,18 @@ import { cn } from '@/lib/utils';
 /* ------------------------------------------------------------- Button */
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--btn-radius)] text-[var(--text-sm)] font-[var(--weight-emphasize)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-100 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--btn-radius)] text-[length:var(--text-sm)] font-[var(--weight-emphasize)] transition-[background-color,border-color,color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-standard)] focus-visible:outline-none active:translate-y-px disabled:pointer-events-none disabled:opacity-100 disabled:shadow-none disabled:active:translate-y-0 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
         primary:
-          'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-bg-hover)] active:bg-[var(--btn-primary-bg-active)]',
+          'border border-transparent bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] shadow-[0_1px_2px_rgb(var(--c-accent-rgb)/0.24)] hover:bg-[var(--btn-primary-bg-hover)] hover:shadow-[0_2px_4px_rgb(var(--c-accent-rgb)/0.24)] active:bg-[var(--btn-primary-bg-active)]',
         secondary:
-          'border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-fg)] hover:bg-[var(--btn-secondary-bg-hover)]',
+          'border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-fg)] hover:border-[var(--border-strong)] hover:bg-[var(--btn-secondary-bg-hover)]',
         ghost:
-          'bg-[var(--btn-ghost-bg)] text-[var(--btn-ghost-fg)] hover:bg-[var(--btn-ghost-bg-hover)]',
+          'border border-transparent bg-[var(--btn-ghost-bg)] text-[var(--btn-ghost-fg)] hover:bg-[var(--btn-ghost-bg-hover)]',
         destructive:
-          'bg-[var(--btn-destructive-bg)] text-[var(--btn-destructive-fg)] hover:bg-[var(--btn-destructive-bg-hover)]',
+          'border border-transparent bg-[var(--btn-destructive-bg)] text-[var(--btn-destructive-fg)] hover:bg-[var(--btn-destructive-bg-hover)]',
       },
       size: {
         sm: 'h-[var(--btn-height)] px-[var(--btn-padding-x)]',

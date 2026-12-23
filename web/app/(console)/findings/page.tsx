@@ -24,6 +24,7 @@ import {
   FindingTable,
 } from '@/components/business/findings';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { PageHeader } from '@/components/shell/PageHeader';
 
 export default function FindingsPage() {
   const router = useRouter();
@@ -66,36 +67,33 @@ export default function FindingsPage() {
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>结果台账</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            字段级敏感数据盘点结果，支持多维筛选、列显隐与排序
-          </p>
-          <FindingScopeHint />
-        </div>
-        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-          <FindingDensitySwitch density={store.density} onChange={(value) => store.setDensity(value)} />
-          <ColumnVisibilityMenu
-            columns={FINDING_COLUMNS}
-            hiddenColumns={store.hiddenColumns}
-            onToggle={(id) => store.toggleColumn(id)}
-            onReset={() => store.resetColumns()}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={store.loading}
-            onClick={() => void store.fetchList()}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            刷新
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="结果台账"
+        description="字段级敏感数据盘点结果，支持多维筛选、列显隐与排序"
+        hint={<FindingScopeHint />}
+        actions={
+          <>
+            <FindingDensitySwitch density={store.density} onChange={(value) => store.setDensity(value)} />
+            <ColumnVisibilityMenu
+              columns={FINDING_COLUMNS}
+              hiddenColumns={store.hiddenColumns}
+              onToggle={(id) => store.toggleColumn(id)}
+              onReset={() => store.resetColumns()}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={store.loading}
+              onClick={() => void store.fetchList()}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              刷新
+            </Button>
+          </>
+        }
+      />
 
       {store.error ? (
         <Alert tone="danger" title="台账加载失败">
@@ -165,7 +163,7 @@ export default function FindingsPage() {
 
         {/* 分页 */}
         <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-          <span className="text-[var(--text-xs)] text-[var(--muted)]">
+          <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
             共 {store.total} 条，当前第 {store.page} / {totalPages} 页，每页 {store.limit} 条
           </span>
           <div className="flex items-center gap-[var(--space-2)]">

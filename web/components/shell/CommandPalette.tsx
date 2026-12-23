@@ -111,7 +111,7 @@ export function CommandPalette() {
             {hits.length === 0 ? (
               <li className="flex flex-col items-center gap-[var(--space-2)] py-[var(--space-6)]">
                 <Inbox size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                <p className="text-[var(--text-sm)] text-[var(--muted)]">没有匹配的结果</p>
+                <p className="text-[length:var(--text-sm)] text-[var(--muted)]">没有匹配的结果</p>
               </li>
             ) : (
               hits.map((hit) => (
@@ -123,12 +123,12 @@ export function CommandPalette() {
                   >
                     <hit.Icon size={16} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
                     <span className="flex min-w-0 flex-col gap-[2px]">
-                      <span className="truncate font-[var(--font-mono)] text-[var(--text-sm)] text-[var(--fg)]">
+                      <span className="truncate font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] text-[var(--fg)]">
                         {hit.label}
                       </span>
-                      <span className="truncate text-[var(--text-xs)] text-[var(--muted)]">{hit.detail}</span>
+                      <span className="truncate text-[length:var(--text-xs)] text-[var(--muted)]">{hit.detail}</span>
                     </span>
-                    <span className="ml-auto shrink-0 text-[var(--text-xs)] text-[var(--meta)]">
+                    <span className="ml-auto shrink-0 text-[length:var(--text-xs)] text-[var(--meta)]">
                       {hit.kind === 'datasource' ? '数据源' : hit.kind === 'task' ? '任务' : '字段'}
                     </span>
                   </button>
@@ -141,7 +141,7 @@ export function CommandPalette() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+              className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
             >
               <X size={12} aria-hidden="true" />
               关闭

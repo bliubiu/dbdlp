@@ -107,11 +107,14 @@
   --c-accent-rgb: 29 78 216;
   --c-danger-rgb: 180 35 24;
   --c-success-rgb: 6 118 71;
+  --c-navy-on-rgb: 234 240 247;
 
   /* ---------- L1 Primitive / A1-structure：字体栈 ---------- */
-  --font-display: "Archivo", "Inter", "Noto Sans SC", -apple-system, sans-serif;
-  --font-body: "Inter", "Noto Sans SC", -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Noto Sans SC", ui-monospace, monospace;
+  /* next/font 构建期自托管变量（--font-archivo / --font-inter / --font-jetbrains），
+     中文回退到系统 CJK 字体，避免运行时依赖外部字体 CDN */
+  --font-display: var(--font-archivo), "Archivo", "Inter", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", -apple-system, sans-serif;
+  --font-body: var(--font-inter), "Inter", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", "Noto Sans SC", ui-monospace, "Cascadia Code", Consolas, monospace;
 
   /* 字号阶梯（8 级，基准 16px） */
   --text-xs: 0.75rem;    /* 12px */
@@ -210,7 +213,7 @@
   --bg: var(--c-gray-50);
   --surface: var(--c-gray-0);
   --surface-warm: var(--c-gray-100);
-  --surface-brand: var(--c-navy-800);
+  --surface-brand: var(--c-navy-900);
   --surface-hover: var(--c-gray-100);
   --surface-selected: var(--c-accent-50);
   --surface-disabled: var(--c-gray-100);
@@ -227,7 +230,7 @@
   --border: var(--c-gray-300);
   --border-soft: var(--c-gray-200);
   --border-strong: var(--c-gray-400);
-  --border-on-brand: var(--c-navy-600);
+  --border-on-brand: var(--c-navy-700);
 
   --accent: var(--c-accent-600);
   --accent-on: var(--c-gray-0);
@@ -415,6 +418,16 @@
   --sample-bg: var(--surface-warm);
   --sample-fg: var(--fg-2);
   --sample-border: var(--border-soft);
+
+  /* 深色侧栏交互（藏青底上的悬停半透明白、选中半透明强调蓝、弱化文字） */
+  --sidebar-item-hover: rgb(var(--c-navy-on-rgb) / 0.08);
+  --sidebar-item-active-bg: rgb(var(--c-accent-rgb) / 0.26);
+  --sidebar-item-active-fg: var(--c-gray-0);
+  --sidebar-item-active-icon: var(--c-accent-200);
+  --sidebar-item-fg: rgb(var(--c-navy-on-rgb) / 0.88);
+  --sidebar-label: var(--c-navy-300);
+  --sidebar-mark-bg: var(--c-navy-800);
+  --sidebar-divider: var(--c-navy-700);
 }
 
 /* 页面级密度覆盖：仅调整表格行高与单元格内边距，不改色值 */

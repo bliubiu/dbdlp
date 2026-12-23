@@ -70,11 +70,11 @@ export function ConfigReadOnlyPanel({
             key={row.label}
             className="flex items-center justify-between gap-[var(--space-3)] border-b border-[var(--border-soft)] py-[var(--space-1)] last:border-b-0"
           >
-            <span className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <span className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               <row.Icon size={12} aria-hidden="true" />
               {row.label}
             </span>
-            <span className="font-[var(--font-mono)] text-[var(--text-sm)] tabular-nums text-[var(--fg-2)]">
+            <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] tabular-nums text-[var(--fg-2)]">
               {row.value}
             </span>
           </div>
@@ -121,10 +121,10 @@ export function AuditLogTable({
               logs.map((log) => (
                 <TableRow key={log.id}>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(log.createdAt)}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">{log.actor}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{log.actor}</TableCell>
                   <TableCell>{log.action}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">{log.target}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">{log.ip}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{log.target}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{log.ip}</TableCell>
                 </TableRow>
               ))
             )}
@@ -161,7 +161,7 @@ export function AppearancePanel() {
       </CardHeader>
       <CardContent className="flex flex-col gap-[var(--space-4)]">
         <div className="flex flex-col gap-[var(--space-2)]">
-          <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+          <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
             表格行密度
           </span>
           <div
@@ -176,7 +176,7 @@ export function AppearancePanel() {
                 onClick={() => setDensity(item.value)}
                 aria-pressed={density === item.value}
                 className={cn(
-                  'min-h-[32px] rounded-[var(--radius-sm)] px-[var(--space-3)] text-[var(--text-xs)] font-[var(--weight-emphasize)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
+                  'min-h-[32px] rounded-[var(--radius-sm)] px-[var(--space-3)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] transition-colors duration-[var(--motion-fast)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
                   density === item.value
                     ? 'bg-[var(--surface)] text-[var(--fg)]'
                     : 'text-[var(--muted)] hover:text-[var(--fg)]',
@@ -190,10 +190,10 @@ export function AppearancePanel() {
 
         <div className="flex items-center justify-between gap-[var(--space-3)] border-t border-[var(--border-soft)] pt-[var(--space-3)]">
           <span className="flex flex-col gap-[2px]">
-            <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+            <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
               收起侧栏
             </span>
-            <span className="text-[var(--text-xs)] text-[var(--muted)]">
+            <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
               收起后侧栏只显示图标，悬停显示中文标签
             </span>
           </span>
@@ -202,7 +202,7 @@ export function AppearancePanel() {
           </Button>
         </div>
 
-        <p className="flex items-start gap-[var(--space-1)] border-t border-[var(--border-soft)] pt-[var(--space-3)] text-[var(--text-xs)] text-[var(--muted)]">
+        <p className="flex items-start gap-[var(--space-1)] border-t border-[var(--border-soft)] pt-[var(--space-3)] text-[length:var(--text-xs)] text-[var(--muted)]">
           <LockKeyhole size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
           本期控制台仅提供浅色主题，不提供深色主题切换。
         </p>
@@ -231,7 +231,7 @@ export function AuditFilterBar({
         <div className="flex min-w-[200px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="audit-actor"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             操作者
           </label>
@@ -245,7 +245,7 @@ export function AuditFilterBar({
         <div className="flex min-w-[200px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="audit-action"
-            className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+            className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
           >
             动作
           </label>
@@ -264,7 +264,7 @@ export function AuditFilterBar({
 /** 会话说明 */
 export function SessionHint() {
   return (
-    <p className="text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
       <Badge tone="neutral">单管理员会话</Badge>
       <span className="ml-[var(--space-2)]">
         会话失效后仅提供重新登录，不接入企业身份源。

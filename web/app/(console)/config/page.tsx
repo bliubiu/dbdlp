@@ -20,6 +20,7 @@ import {
   ConfigReadOnlyPanel,
   SessionHint,
 } from '@/components/business/config';
+import { PageHeader } from '@/components/shell/PageHeader';
 
 export default function ConfigPage() {
   const store = useConfigStore();
@@ -33,15 +34,12 @@ export default function ConfigPage() {
   const totalPages = Math.max(1, Math.ceil(store.totalAuditLogs / 50));
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
-      {/* 页头 */}
-      <div className="flex flex-col gap-[var(--space-1)]">
-        <h1>系统设置</h1>
-        <p className="text-[var(--text-sm)] text-[var(--muted)]">
-          生效配置只读回显、审计日志与纯前端外观偏好
-        </p>
-        <SessionHint />
-      </div>
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
+      <PageHeader
+        title="系统设置"
+        description="生效配置只读回显、审计日志与纯前端外观偏好"
+        hint={<SessionHint />}
+      />
 
       {store.error ? (
         <Alert tone="danger" title="加载失败">
@@ -79,7 +77,7 @@ export default function ConfigPage() {
             />
             <AuditLogTable logs={store.auditLogs} total={store.totalAuditLogs} />
             <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-              <span className="text-[var(--text-xs)] text-[var(--muted)]">
+              <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
                 共 {store.totalAuditLogs} 条，当前第 {store.auditPage} / {totalPages} 页
               </span>
               <div className="flex items-center gap-[var(--space-2)]">

@@ -132,7 +132,7 @@ export function ReportTable({
                   <TableCell>
                     <ReportFormatBadge format={item.format} />
                   </TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">
                     {item.taskName ?? item.taskId}
                   </TableCell>
                   <TableCell>
@@ -145,7 +145,7 @@ export function ReportTable({
                       <ReportStatusBadge status={item.status} />
                     )}
                   </TableCell>
-                  <NumericCell className="text-[var(--text-xs)]">{formatBytes(item.fileSize)}</NumericCell>
+                  <NumericCell className="text-[length:var(--text-xs)]">{formatBytes(item.fileSize)}</NumericCell>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(item.createdAt)}</TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-[var(--space-1)]">
@@ -238,7 +238,7 @@ export function GenerateReportDialog({
           <div className="flex flex-col gap-[var(--space-1)]">
             <label
               htmlFor="report-task"
-              className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]"
+              className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]"
             >
               扫描任务 <span className="text-[var(--danger)]">*</span>
             </label>
@@ -246,7 +246,7 @@ export function GenerateReportDialog({
               id="report-task"
               value={taskId}
               onChange={(e) => onTaskIdChange(e.target.value)}
-              className="h-[var(--input-height)] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[var(--text-sm)] text-[var(--input-fg)] focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)]"
+              className="h-[var(--input-height)] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--input-fg)] focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)]"
             >
               <option value="">选择要生成报告的任务</option>
               {tasks.map((task) => (
@@ -258,7 +258,7 @@ export function GenerateReportDialog({
           </div>
 
           <fieldset className="flex flex-col gap-[var(--space-2)]">
-            <legend className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+            <legend className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
               报告格式 <span className="text-[var(--danger)]">*</span>
             </legend>
             {allFormats.map((format) => (
@@ -272,22 +272,22 @@ export function GenerateReportDialog({
                   aria-label={format.label}
                 />
                 <span className="flex flex-col gap-[2px]">
-                  <span className="text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
+                  <span className="text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)]">
                     {format.label}
                   </span>
-                  <span className="text-[var(--text-xs)] text-[var(--muted)]">{format.desc}</span>
+                  <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{format.desc}</span>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          <p className="flex items-start gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-xs)] text-[var(--muted)]">
+          <p className="flex items-start gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--muted)]">
             <Lock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
             报告中的样例值均为掩码值，不导出完整明文敏感数据；生成与下载都会写入审计日志。
           </p>
 
           {error ? (
-            <p role="alert" className="text-[var(--text-sm)] text-[var(--danger)]">
+            <p role="alert" className="text-[length:var(--text-sm)] text-[var(--danger)]">
               {error}
             </p>
           ) : null}
@@ -312,7 +312,7 @@ export function GenerateReportDialog({
 /** 报告脱敏口径提示 */
 export function ReportMaskingHint() {
   return (
-    <p className="flex items-start gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+    <p className="flex items-start gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
       <Lock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
       报告样例均为掩码值，不含完整明文；生成与下载动作均记录审计日志。
     </p>
@@ -370,7 +370,7 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
     <tbody>
       {rows.length === 0 ? (
         <tr>
-          <td colSpan={showPrev ? 6 : 5} className="px-[var(--table-cell-px)] py-[var(--space-2)] text-center text-[var(--text-xs)] text-[var(--muted)]">
+          <td colSpan={showPrev ? 6 : 5} className="px-[var(--table-cell-px)] py-[var(--space-2)] text-center text-[length:var(--text-xs)] text-[var(--muted)]">
             无
           </td>
         </tr>
@@ -424,11 +424,11 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-[var(--space-3)] p-[var(--card-padding)]">
         <div className="flex flex-wrap items-end gap-[var(--space-3)]">
-          <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+          <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             基线任务
             <select
               aria-label="基线任务"
-              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]"
+              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--fg)]"
               value={baseTaskId}
               onChange={(e) => setBaseTaskId(e.target.value)}
             >
@@ -440,11 +440,11 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+          <label className="flex flex-col gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             目标任务
             <select
               aria-label="目标任务"
-              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]"
+              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-sm)] text-[var(--fg)]"
               value={targetTaskId}
               onChange={(e) => setTargetTaskId(e.target.value)}
             >
@@ -467,7 +467,7 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
         ) : null}
         {result ? (
           <div className="flex flex-col gap-[var(--space-3)]">
-            <div className="flex flex-wrap items-center gap-[var(--space-2)] text-[var(--text-xs)] text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--muted)]">
               <Badge tone="accent">基线 {result.baseVersion || result.baseTaskId}</Badge>
               <Badge tone="accent">目标 {result.targetVersion || result.targetTaskId}</Badge>
               <Badge tone="danger">新增 {result.summary.added}</Badge>
@@ -482,7 +482,7 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
               ] as const
             ).map((section) => (
               <div key={section.key} className="flex flex-col gap-[var(--space-1)]">
-                <span className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg-2)]">
+                <span className="text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg-2)]">
                   {section.title}（{section.items.length}）
                 </span>
                 <Table>

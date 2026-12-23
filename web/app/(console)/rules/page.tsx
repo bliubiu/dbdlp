@@ -21,6 +21,7 @@ import {
   RuleVersionBadge,
 } from '@/components/business/rules';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { PageHeader } from '@/components/shell/PageHeader';
 import type { RuleItem, RuleWriteInput } from '@/types/api';
 
 export default function RulesPage() {
@@ -68,53 +69,53 @@ export default function RulesPage() {
   };
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>规则管理</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            数据库为唯一真源，变更规则后自动生成新版本，对新建扫描任务即时生效
-          </p>
-          <p className="text-[var(--text-xs)] text-[var(--muted)]">
+      <PageHeader
+        title="规则管理"
+        description="数据库为唯一真源，变更规则后自动生成新版本，对新建扫描任务即时生效"
+        hint={
+          <p className="text-[length:var(--text-xs)] text-[var(--muted)]">
             rules.yaml 仅作为物料导入/导出载体，不再作为运行期规则来源
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-          {store.version ? <RuleVersionBadge version={store.version} /> : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".yaml,.yml,text/yaml"
-            className="hidden"
-            onChange={handleImportFile}
-          />
-          <Button variant="primary" size="sm" onClick={() => setFormRule(null)}>
-            <Plus size={16} aria-hidden="true" />
-            新增规则
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload size={16} aria-hidden="true" />
-            导入物料
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => void store.downloadYaml()}>
-            <Download size={16} aria-hidden="true" />
-            导出物料
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={store.loading}
-            onClick={() => {
-              void store.fetchRules();
-              void store.fetchSnapshots();
-            }}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            刷新
-          </Button>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            {store.version ? <RuleVersionBadge version={store.version} /> : null}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".yaml,.yml,text/yaml"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+            <Button variant="primary" size="sm" onClick={() => setFormRule(null)}>
+              <Plus size={16} aria-hidden="true" />
+              新增规则
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+              <Upload size={16} aria-hidden="true" />
+              导入物料
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void store.downloadYaml()}>
+              <Download size={16} aria-hidden="true" />
+              导出物料
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={store.loading}
+              onClick={() => {
+                void store.fetchRules();
+                void store.fetchSnapshots();
+              }}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              刷新
+            </Button>
+          </>
+        }
+      />
 
       {store.error ? (
         <Alert tone="danger" title="规则操作失败">

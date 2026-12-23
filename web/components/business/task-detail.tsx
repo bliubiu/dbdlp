@@ -67,7 +67,7 @@ export function TaskHeader({
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-[var(--space-3)]">
         <div className="flex flex-col gap-[var(--space-1)]">
-          <CardTitle className="flex items-center gap-[var(--space-2)] font-[var(--font-mono)]">
+          <CardTitle className="flex items-center gap-[var(--space-2)] font-[family-name:var(--font-mono)]">
             {task.id}
           </CardTitle>
           <CardDescription>
@@ -120,9 +120,9 @@ export function TaskHeader({
 function Metric({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="flex flex-col gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-3)] py-[var(--space-2)]">
-      <span className="text-[var(--text-xs)] text-[var(--muted)]">{label}</span>
+      <span className="text-[length:var(--text-xs)] text-[var(--muted)]">{label}</span>
       <span
-        className="font-[var(--font-mono)] text-[var(--text-lg)] font-[var(--weight-emphasize)] tabular-nums text-[var(--fg)]"
+        className="font-[family-name:var(--font-mono)] text-[length:var(--text-lg)] font-[var(--weight-emphasize)] tabular-nums text-[var(--fg)]"
         style={tone ? { color: tone } : undefined}
       >
         {value}
@@ -179,28 +179,28 @@ export function TaskProgressSegments({ progress }: { progress: TaskProgress | nu
 
         <div className="flex flex-wrap gap-[var(--space-4)]">
           {segments.map((seg) => (
-            <span key={seg.key} className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--fg-2)]">
+            <span key={seg.key} className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--fg-2)]">
               <span
                 aria-hidden="true"
                 className="h-[8px] w-[8px] rounded-[var(--radius-pill)]"
                 style={{ backgroundColor: seg.tone }}
               />
               {seg.label}
-              <span className="font-[var(--font-mono)] tabular-nums text-[var(--fg)]">{seg.value}</span>
+              <span className="font-[family-name:var(--font-mono)] tabular-nums text-[var(--fg)]">{seg.value}</span>
             </span>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-[var(--space-4)] text-[var(--text-xs)] text-[var(--muted)]">
+        <div className="flex flex-wrap gap-[var(--space-4)] text-[length:var(--text-xs)] text-[var(--muted)]">
           <span>
             已扫描列：
-            <span className="font-[var(--font-mono)] tabular-nums text-[var(--fg-2)]">
+            <span className="font-[family-name:var(--font-mono)] tabular-nums text-[var(--fg-2)]">
               {progress?.doneColumns ?? 0} / {progress?.totalColumns ?? 0}
             </span>
           </span>
           <span>
             完成度：
-            <span className="font-[var(--font-mono)] tabular-nums text-[var(--fg-2)]">
+            <span className="font-[family-name:var(--font-mono)] tabular-nums text-[var(--fg-2)]">
               {total > 0 ? Math.round((done / total) * 100) : 0}%
             </span>
           </span>
@@ -245,12 +245,12 @@ export function ObjectProgressTable({
             key={row.label}
             className="flex flex-col gap-[var(--space-1)] rounded-[var(--radius-sm)] border border-[var(--border-soft)] px-[var(--space-3)] py-[var(--space-2)]"
           >
-            <span className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <span className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               <row.Icon size={12} aria-hidden="true" style={{ color: row.tone }} />
               {row.label}
             </span>
             <span
-              className="font-[var(--font-mono)] text-[var(--text-xl)] font-[var(--weight-emphasize)] tabular-nums"
+              className="font-[family-name:var(--font-mono)] text-[length:var(--text-xl)] font-[var(--weight-emphasize)] tabular-nums"
               style={{ color: row.tone }}
             >
               {row.value}
@@ -304,8 +304,8 @@ export function FailedObjectTable({
             ) : (
               objects.map((obj) => (
                 <TableRow key={obj.id}>
-                  <TableCell className="font-[var(--font-mono)]">{obj.schemaName}</TableCell>
-                  <TableCell className="font-[var(--font-mono)]">{obj.tableName}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)]">{obj.schemaName}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)]">{obj.tableName}</TableCell>
                   <TableCell className="text-[var(--danger)]">{obj.reason}</TableCell>
                 </TableRow>
               ))
@@ -351,10 +351,10 @@ export function AuditLogViewer({ logs }: { logs: AuditLog[] }) {
               logs.map((log) => (
                 <TableRow key={log.id}>
                   <TableCell className="text-[var(--muted)]">{formatDateTime(log.createdAt)}</TableCell>
-                  <TableCell className="font-[var(--font-mono)]">{log.actor}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)]">{log.actor}</TableCell>
                   <TableCell>{log.action}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">{log.target}</TableCell>
-                  <TableCell className="font-[var(--font-mono)] text-[var(--text-xs)]">{log.ip}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{log.target}</TableCell>
+                  <TableCell className="font-[family-name:var(--font-mono)] text-[length:var(--text-xs)]">{log.ip}</TableCell>
                 </TableRow>
               ))
             )}
@@ -393,7 +393,7 @@ export function ParamSnapshot({ task }: { task: ScanTask }) {
             key={row.label}
             className="flex items-center justify-between gap-[var(--space-3)] border-b border-[var(--border-soft)] py-[var(--space-1)] last:border-b-0"
           >
-            <span className="flex items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            <span className="flex items-center gap-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               {row.label === '规则版本' ? (
                 <GitBranch size={12} aria-hidden="true" />
               ) : row.label.includes('时间') ? (
@@ -401,7 +401,7 @@ export function ParamSnapshot({ task }: { task: ScanTask }) {
               ) : null}
               {row.label}
             </span>
-            <span className="font-[var(--font-mono)] text-[var(--text-sm)] tabular-nums text-[var(--fg-2)]">
+            <span className="font-[family-name:var(--font-mono)] text-[length:var(--text-sm)] tabular-nums text-[var(--fg-2)]">
               {row.value}
             </span>
           </div>
@@ -441,7 +441,7 @@ export function TaskActionDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {error ? (
-          <p role="alert" className="text-[var(--text-sm)] text-[var(--danger)]">
+          <p role="alert" className="text-[length:var(--text-sm)] text-[var(--danger)]">
             {error}
           </p>
         ) : null}

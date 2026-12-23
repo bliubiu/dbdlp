@@ -149,6 +149,50 @@
   :focus-visible {
     outline: none;
   }
+
+  /* 文本选区：用品牌强调蓝的浅色阶，避免系统默认蓝色与主色冲突 */
+  ::selection {
+    background: var(--c-accent-100);
+    color: var(--fg);
+  }
+
+  /* 细滚动条：表格横向滚动与侧栏纵向滚动时减少视觉噪音 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-gray-300) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--c-gray-300);
+    border: 2px solid transparent;
+    border-radius: var(--radius-pill);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--c-gray-400);
+  }
+}
+
+/* 页面入场的轻微上移淡入：370ms 内完成，不弹跳（§8.3 动效收敛） */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ------------------------------------------------------------------ 工具 */
@@ -157,6 +201,36 @@
   /* 表格行高跟随密度档（§5.6） */
   .row-h {
     height: var(--table-row-h);
+  }
+
+  /* 页面根容器入场动效（尊重 prefers-reduced-motion） */
+  .page-enter {
+    animation: page-enter var(--motion-slow) var(--ease-out) both;
+  }
+
+  /* 同屏模块级联入场：子项依次延迟 40ms，最多 6 项 */
+  .stagger-children > * {
+    animation: page-enter var(--motion-slow) var(--ease-out) both;
+  }
+
+  .stagger-children > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .stagger-children > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .stagger-children > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .stagger-children > *:nth-child(5) {
+    animation-delay: 160ms;
+  }
+
+  .stagger-children > *:nth-child(n + 6) {
+    animation-delay: 200ms;
   }
 
   /* 打印态：隐藏导航与交互控件，保留 1px 分隔（§2.6 P10） */
@@ -177,6 +251,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

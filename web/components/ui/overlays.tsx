@@ -68,7 +68,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-[var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]', className)}
+    className={cn('text-[length:var(--text-lg)] font-[var(--weight-announce)] text-[var(--fg)]', className)}
     {...props}
   />
 ));
@@ -80,7 +80,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-[var(--text-sm)] text-[var(--muted)]', className)}
+    className={cn('text-[length:var(--text-sm)] text-[var(--muted)]', className)}
     {...props}
   />
 ));
@@ -112,7 +112,7 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center gap-[var(--space-1)] rounded-[var(--radius-sm)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
+      'inline-flex items-center justify-center gap-[var(--space-1)] rounded-[var(--radius-sm)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] hover:text-[var(--fg)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]',
       'data-[state=active]:bg-[var(--surface)] data-[state=active]:text-[var(--fg)]',
       className,
     )}
@@ -163,7 +163,7 @@ export const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-pointer select-none items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-2)] py-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}
@@ -179,7 +179,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
     ref={ref}
     checked={checked}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] py-[var(--space-2)] pl-[var(--space-6)] pr-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)]',
+      'relative flex cursor-pointer select-none items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] py-[var(--space-2)] pl-[var(--space-6)] pr-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)]',
       className,
     )}
     {...props}
@@ -213,7 +213,7 @@ export const DropdownMenuLabel = React.forwardRef<
   <DropdownMenuPrimitive.Label
     ref={ref}
     className={cn(
-      'px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--muted)]',
+      'px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--muted)]',
       className,
     )}
     {...props}
@@ -255,7 +255,7 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-[var(--input-height)] w-full items-center justify-between gap-[var(--space-2)] rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[var(--text-sm)] text-[var(--input-fg)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--input-border-hover)] focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--input-disabled-bg)] disabled:text-[var(--input-disabled-fg)]',
+      'flex h-[var(--input-height)] w-full items-center justify-between gap-[var(--space-2)] rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--input-fg)] transition-colors duration-[var(--motion-fast)] hover:border-[var(--input-border-hover)] focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)] disabled:cursor-not-allowed disabled:bg-[var(--input-disabled-bg)] disabled:text-[var(--input-disabled-fg)]',
       className,
     )}
     {...props}
@@ -301,7 +301,7 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-pointer select-none items-center rounded-[var(--radius-sm)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-2)] text-[var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex w-full cursor-pointer select-none items-center rounded-[var(--radius-sm)] py-[var(--space-2)] pl-[var(--space-3)] pr-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--fg-2)] outline-none transition-colors duration-[var(--motion-fast)] focus:bg-[var(--surface-hover)] focus:text-[var(--fg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}
@@ -332,7 +332,7 @@ export function HintTooltip({
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-[calc(var(--z-modal)+10)] max-w-[260px] rounded-[var(--radius-sm)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-xs)] text-[var(--fg)] shadow-[var(--elev-overlay)]"
+          className="z-[calc(var(--z-modal)+10)] max-w-[260px] rounded-[var(--radius-sm)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--fg)] shadow-[var(--elev-overlay)]"
         >
           {content}
         </TooltipPrimitive.Content>

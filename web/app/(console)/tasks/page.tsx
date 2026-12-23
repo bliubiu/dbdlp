@@ -23,6 +23,7 @@ import {
   TaskTable,
 } from '@/components/business/tasks';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { PageHeader } from '@/components/shell/PageHeader';
 import { ScheduleCard } from '@/components/business/schedules';
 
 export default function TasksPage() {
@@ -73,34 +74,31 @@ export default function TasksPage() {
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
 
   return (
-    <div className="flex flex-col gap-[var(--section-y-desktop)]">
+    <div className="page-enter flex flex-col gap-[var(--section-y-desktop)]">
       <PageDensity density="compact" />
-      {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <h1>扫描任务</h1>
-          <p className="text-[var(--text-sm)] text-[var(--muted)]">
-            按数据源发起敏感字段识别任务，失败对象支持单任务重试
-          </p>
-          <TaskLowPeakHint />
-        </div>
-        <div className="flex items-center gap-[var(--space-2)]">
-          <TaskRefreshButton
-            loading={store.loading}
-            onClick={() => void store.fetchList()}
-          />
-          <Button
-            size="sm"
-            onClick={() => {
-              store.setDraft({});
-              setDialogOpen(true);
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            发起扫描
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="扫描任务"
+        description="按数据源发起敏感字段识别任务，失败对象支持单任务重试"
+        hint={<TaskLowPeakHint />}
+        actions={
+          <>
+            <TaskRefreshButton
+              loading={store.loading}
+              onClick={() => void store.fetchList()}
+            />
+            <Button
+              size="sm"
+              onClick={() => {
+                store.setDraft({});
+                setDialogOpen(true);
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              发起扫描
+            </Button>
+          </>
+        }
+      />
 
       {store.error ? (
         <Alert tone="danger" title="任务列表加载失败">
@@ -150,7 +148,7 @@ export default function TasksPage() {
 
       {/* 分页 */}
       <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-        <span className="text-[var(--text-xs)] text-[var(--muted)]">
+        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
           共 {store.total} 条，当前第 {store.page} / {totalPages} 页
         </span>
         <div className="flex items-center gap-[var(--space-2)]">

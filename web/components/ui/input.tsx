@@ -18,7 +18,7 @@ export const Label = React.forwardRef<
   <LabelPrimitive.Root
     ref={ref}
     className={cn(
-      'text-[var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)] leading-[var(--leading-compact)]',
+      'text-[length:var(--text-sm)] font-[var(--weight-emphasize)] text-[var(--fg)] leading-[var(--leading-compact)]',
       className,
     )}
     {...props}
@@ -32,7 +32,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
       ref={ref}
       type={type}
       className={cn(
-        'flex h-[var(--input-height)] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[var(--text-sm)] text-[var(--input-fg)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+        'flex h-[var(--input-height)] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--input-fg)] transition-[border-color,box-shadow,background-color] duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
         'placeholder:text-[var(--input-placeholder)]',
         'hover:border-[var(--input-border-hover)]',
         'focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)]',
@@ -53,7 +53,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'flex min-h-[80px] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--input-fg)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
+      'flex min-h-[80px] w-full rounded-[var(--input-radius)] border border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--input-fg)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-standard)]',
       'placeholder:text-[var(--input-placeholder)]',
       'hover:border-[var(--input-border-hover)]',
       'focus-visible:border-[var(--input-border-focus)] focus-visible:outline-none focus-visible:shadow-[var(--input-ring-focus)]',
@@ -92,13 +92,13 @@ export function Field({
       </Label>
       {children}
       {hint && !error ? (
-        <p className="text-[var(--text-xs)] text-[var(--muted)]">{hint}</p>
+        <p className="text-[length:var(--text-xs)] text-[var(--muted)]">{hint}</p>
       ) : null}
       {error ? (
         <p
           id={`${htmlFor}-error`}
           role="alert"
-          className="text-[var(--text-xs)] text-[var(--danger)]"
+          className="text-[length:var(--text-xs)] text-[var(--danger)]"
         >
           {error}
         </p>
