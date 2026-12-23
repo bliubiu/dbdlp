@@ -3,8 +3,8 @@
 /**
  * dbdlp 控制台 · P07 结果台账页（04 文档 §2.3、§4.3）
  *
- * 左侧分面筛选（可折叠）+ 右侧全宽表格；顶部批量栏与列显隐。
- * 排序按数值与等级权重，等级列禁字符串序。
+ * 顶部横向筛选栏 + 下方全宽表格，避免左右分栏挤压表格导致频繁横向滚动；
+ * 顶部批量栏与列显隐。排序按数值与等级权重，等级列禁字符串序。
  */
 
 import * as React from 'react';
@@ -110,93 +110,89 @@ export default function FindingsPage() {
         onClear={() => store.clearSelected()}
       />
 
-      {/* 左侧分面 + 右侧表格 */}
-      <div className="grid grid-cols-1 gap-[var(--gutter-desktop)] lg:grid-cols-12">
-        <div className="lg:col-span-3">
-          <FindingFacetPanel
-            keyword={store.keyword}
-            riskLevel={store.riskLevel}
-            reviewStatus={store.reviewStatus}
-            taskId={store.taskId}
-            tasks={taskStore.items}
-            onKeywordChange={(value) => {
-              store.setKeyword(value);
-              void store.fetchList({ page: 1, keyword: value });
-            }}
-            onRiskLevelChange={(value) => {
-              store.setRiskLevel(value);
-              void store.fetchList({ page: 1, riskLevel: value });
-            }}
-            onReviewStatusChange={(value) => {
-              store.setReviewStatus(value);
-              void store.fetchList({ page: 1, reviewStatus: value });
-            }}
-            onTaskIdChange={(value) => {
-              store.setTaskId(value);
-              void store.fetchList({ page: 1, taskId: value });
-            }}
-            onReset={() => {
-              store.setKeyword('');
-              store.setRiskLevel('');
-              store.setReviewStatus('');
-              store.setTaskId('');
-              void store.fetchList({
-                page: 1,
-                keyword: '',
-                riskLevel: '',
-                reviewStatus: '',
-                taskId: '',
-              });
-              setNotice(null);
-            }}
-          />
-        </div>
+      {/* 顶部筛选栏 + 全宽表格（上下布局） */}
+      <FindingFacetPanel
+        keyword={store.keyword}
+        riskLevel={store.riskLevel}
+        reviewStatus={store.reviewStatus}
+        taskId={store.taskId}
+        tasks={taskStore.items}
+        onKeywordChange={(value) => {
+          store.setKeyword(value);
+          void store.fetchList({ page: 1, keyword: value });
+        }}
+        onRiskLevelChange={(value) => {
+          store.setRiskLevel(value);
+          void store.fetchList({ page: 1, riskLevel: value });
+        }}
+        onReviewStatusChange={(value) => {
+          store.setReviewStatus(value);
+          void store.fetchList({ page: 1, reviewStatus: value });
+        }}
+        onTaskIdChange={(value) => {
+          store.setTaskId(value);
+          void store.fetchList({ page: 1, taskId: value });
+        }}
+        onReset={() => {
+          store.setKeyword('');
+          store.setRiskLevel('');
+          store.setReviewStatus('');
+          store.setTaskId('');
+          void store.fetchList({
+            page: 1,
+            keyword: '',
+            riskLevel: '',
+            reviewStatus: '',
+            taskId: '',
+          });
+          setNotice(null);
+        }}
+      />
 
-        <div className="flex flex-col gap-[var(--space-3)] lg:col-span-9">
-          <FindingTable
-            items={store.items}
-            selected={store.selected}
-            hiddenColumns={store.hiddenColumns}
-            sort={store.sort}
-            order={store.order}
-            loading={store.loading}
-            onToggle={store.toggleSelected}
-            onToggleAll={handleToggleAll}
-            onSort={(column) => store.toggleSort(column)}
-            onOpenDetail={(id) => router.push(`/findings/${id}`)}
-          />
+      <div className="flex flex-col gap-[var(--space-3)]">
+        <FindingTable
+          items={store.items}
+          selected={store.selected}
+          hiddenColumns={store.hiddenColumns}
+          sort={store.sort}
+          order={store.order}
+          loading={store.loading}
+          onToggle={store.toggleSelected}
+          onToggleAll={handleToggleAll}
+          onSort={(column) => store.toggleSort(column)}
+          onOpenDetail={(id) => router.push(`/findings/${id}`)}
+        />
 
-          {/* 分页 */}
-          <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-            <span className="text-[var(--text-xs)] text-[var(--muted)]">
-              共 {store.total} 条，当前第 {store.page} / {totalPages} 页，每页 {store.limit} 条
-            </span>
-            <div className="flex items-center gap-[var(--space-2)]">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={store.page <= 1}
-                onClick={() => {
-                  const next = store.page - 1;
-                  store.setPage(next);
-                  void store.fetchList({ page: next });
-                }}
-              >
-                上一页
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!store.hasMore}
-                onClick={() => {
-                  const next = store.page + 1;
-                  store.setPage(next);
-                  void store.fetchList({ page: next });
-                }}
-              >
-                下一页
-              </Button>
-            </div>
+        {/* 分页 */}
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
+          <span className="text-[var(--text-xs)] text-[var(--muted)]">
+            共 {store.total} 条，当前第 {store.page} / {totalPages} 页，每页 {store.limit} 条
+          </span>
+          <div className="flex items-center gap-[var(--space-2)]">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={store.page <= 1}
+              onClick={() => {
+                const next = store.page - 1;
+                store.setPage(next);
+                void store.fetchList({ page: next });
+              }}
+            >
+              上一页
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!store.hasMore}
+              onClick={() => {
+                const next = store.page + 1;
+                store.setPage(next);
+                void store.fetchList({ page: next });
+              }}
+            >
+              下一页
+            </Button>
           </div>
         </div>
       </div>

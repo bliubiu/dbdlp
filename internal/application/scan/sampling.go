@@ -10,15 +10,43 @@ import (
 
 // 本文件实现按字段采样与识别调用。
 
-func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn port.ReadOnlyConn, col port.ColumnMeta, pk string, det port.Detector) (int, []port.Hit, error) {
+func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn port.ReadOnlyConn,
+	col port.ColumnMeta, pk string, det port.Detector, opts scanOptions) (int, []port.Hit, error) {
+	sampleRows := opts.sampleRows
+	if sampleRows <= 0 {
+		sampleRows = s.sampleRows
+	}
+	batchSize := opts.batchSize
+	if batchSize <= 0 {
+		batchSize = s.batchSize
+	}
+	if batchSize <= 0 {
+		batchSize = minInt(sampleRows, 200)
+	}
 	var total int
 	var hits []port.Hit
 	lastKey := ""
-	for total < s.sampleRows {
-		remaining := s.sampleRows - total
+	for total < sampleRows {
+		if err := ctx.Err(); err != nil {
+			return total, hits, err
+		}
+		// 低峰窗口在每批查询前校验，窗口外暂停等待（仅任务显式配置窗口时生效）。
+		if err := s.waitLowPeakWindow(ctx, opts.lowPeakWindow); err != nil {
+			return total, hits, err
+		}
+		remaining := sampleRows - total
+		reqBatch := batchSize
+		if reqBatch > remaining {
+			reqBatch = remaining
+		}
+		noPK := strings.TrimSpace(pk) == ""
+		if noPK {
+			// 无主键无法稳定分页：一次性取满剩余行数，避免重复扫描同一批数据。
+			reqBatch = remaining
+		}
 		batch, err := driver.SampleRows(ctx, conn, port.SampleQuery{
 			Schema: col.SchemaName, Table: col.TableName, Columns: []string{col.ColumnName},
-			PrimaryKey: pk, LastKey: lastKey, BatchSize: minInt(remaining, 200), MaxTextLen: s.maxTextLen,
+			PrimaryKey: pk, LastKey: lastKey, BatchSize: reqBatch, MaxTextLen: s.maxTextLen,
 		})
 		if err != nil {
 			return total, hits, err
@@ -37,6 +65,9 @@ func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn 
 			}
 			cellHits, derr := det.DetectValue(ctx, v)
 			if derr != nil {
+				if ctx.Err() != nil {
+					return total, hits, ctx.Err()
+				}
 				continue
 			}
 			// 标注采样行号：同一行命中多条规则时，字段级只计 1 行（docs/05 §4.1）。
@@ -45,7 +76,13 @@ func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn 
 			}
 			hits = append(hits, cellHits...)
 		}
-		if !batch.HasMore {
+		if err := ctx.Err(); err != nil {
+			return total, hits, err
+		}
+		if noPK || !batch.HasMore {
+			break
+		}
+		if batch.LastKey == "" || batch.LastKey == lastKey {
 			break
 		}
 		lastKey = batch.LastKey
@@ -56,9 +93,6 @@ func (s *Service) sampleAndDetect(ctx context.Context, driver port.Driver, conn 
 	}
 	return total, hits, nil
 }
-
-// exportReport 按逗号分隔的格式列表逐个导出报告（excel,html,json）。
-// 任一格式失败即返回错误并记 ERROR 日志——不允许静默吞掉（否则扫描「成功」但无产物）。
 
 func minInt(a, b int) int {
 	if a < b {

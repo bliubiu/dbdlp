@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/overlays';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow, NumericCell } from '@/components/ui/table';
 import { compareReports } from '@/services/system';
+import { ApiError } from '@/services/http';
 import { formatBytes, formatDateTime, TASK_STATUS_LABEL } from '@/lib/format';
 import type { ReportArtifact, ReportCompareItem, ReportCompareResult, ReportFormat, ScanTask, TaskStatus } from '@/types/api';
 
@@ -345,24 +346,36 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
     setLoading(true);
     setError(null);
     try {
-      setResult(await compareReports(baseTaskId, targetTaskId));
-    } catch {
-      setError('基线对比失败，请确认两个任务均为终态后重试');
+      const data = await compareReports(baseTaskId, targetTaskId);
+      setResult({
+        ...data,
+        added: data.added ?? [],
+        escalated: data.escalated ?? [],
+        resolved: data.resolved ?? [],
+      });
+    } catch (error) {
+      setError(
+        error instanceof ApiError
+          ? error.message
+          : '基线对比失败，请确认两个任务均为终态后重试',
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const renderRows = (items: ReportCompareItem[], showPrev: boolean) => (
+  const renderRows = (items: ReportCompareItem[] | null | undefined, showPrev: boolean) => {
+    const rows = items ?? [];
+    return (
     <tbody>
-      {items.length === 0 ? (
+      {rows.length === 0 ? (
         <tr>
           <td colSpan={showPrev ? 6 : 5} className="px-[var(--table-cell-px)] py-[var(--space-2)] text-center text-[var(--text-xs)] text-[var(--muted)]">
             无
           </td>
         </tr>
       ) : (
-        items.map((item, idx) => (
+        rows.map((item, idx) => (
           <tr key={idx} className="border-t border-[var(--border-soft)]">
             <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.schemaName}</td>
             <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.tableName}</td>
@@ -385,6 +398,7 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
       )}
     </tbody>
   );
+  };
 
   const headCells = (showPrev: boolean) => (
     <>
@@ -462,9 +476,9 @@ export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
             </div>
             {(
               [
-                { key: 'added', title: '新增敏感列', items: result.added, showPrev: false, tone: 'danger' },
-                { key: 'escalated', title: '风险升级', items: result.escalated, showPrev: true, tone: 'warning' },
-                { key: 'resolved', title: '已整改（不再命中）', items: result.resolved, showPrev: false, tone: 'success' },
+                { key: 'added', title: '新增敏感列', items: result.added ?? [], showPrev: false, tone: 'danger' },
+                { key: 'escalated', title: '风险升级', items: result.escalated ?? [], showPrev: true, tone: 'warning' },
+                { key: 'resolved', title: '已整改（不再命中）', items: result.resolved ?? [], showPrev: false, tone: 'success' },
               ] as const
             ).map((section) => (
               <div key={section.key} className="flex flex-col gap-[var(--space-1)]">

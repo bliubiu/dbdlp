@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
+	"time"
 
 	"dbdlp/internal/domain/port"
-	_ "github.com/go-sql-driver/mysql"
+	mysql "github.com/go-sql-driver/mysql"
 )
 
 // mysqlDriver 实现 MySQL 适配器（go-sql-driver/mysql，驱动名 mysql）。
@@ -18,9 +20,10 @@ type mysqlDriver struct{}
 func (d *mysqlDriver) Dialect() port.Dialect { return port.DialectMySQL }
 
 func (d *mysqlDriver) Connect(ctx context.Context, src port.DataSourceConfig) (port.ReadOnlyConn, error) {
-	// charset=utf8mb4 避免中文乱码；只读性由 roConn 守卫保障，不依赖驱动参数。
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=true&loc=Local",
-		src.Username, src.Password, src.Host, src.Port, src.ServiceName)
+	dsn := strings.TrimSpace(src.DSN)
+	if dsn == "" {
+		dsn = mysqlDSN(src)
+	}
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开 MySQL 连接失败：%w", err)
@@ -28,14 +31,26 @@ func (d *mysqlDriver) Connect(ctx context.Context, src port.DataSourceConfig) (p
 	if src.MaxOpenConns > 0 {
 		db.SetMaxOpenConns(src.MaxOpenConns)
 	}
-	if src.QueryTimeout > 0 {
-		db.SetConnMaxLifetime(src.QueryTimeout)
-	}
-	if err := db.PingContext(ctx); err != nil {
+	rc := &roConn{db: db, connTimeout: src.ConnTimeout, queryTimeout: src.QueryTimeout}
+	if err := rc.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("MySQL 连接测试失败（主机不可达或凭据错误）：%w", err)
 	}
-	return &roConn{db: db}, nil
+	return rc, nil
+}
+
+// mysqlDSN 使用驱动官方 Config 构造连接串：账号/口令/库名特殊字符自动转义。
+func mysqlDSN(src port.DataSourceConfig) string {
+	cfg := mysql.NewConfig()
+	cfg.User = src.Username
+	cfg.Passwd = src.Password
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(src.Host, strconv.Itoa(src.Port))
+	cfg.DBName = src.ServiceName
+	cfg.ParseTime = true
+	cfg.Loc = time.Local
+	cfg.Params = map[string]string{"charset": "utf8mb4"}
+	return cfg.FormatDSN()
 }
 
 func (d *mysqlDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

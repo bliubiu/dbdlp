@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"dbdlp/internal/domain/port"
@@ -9,20 +10,18 @@ import (
 
 // 本文件实现「断点续扫」用例：从断点继续未完成的表。
 
-// Resume 断点续扫：重扫未完成的表。
-//
-// 语义：
-//   - 断点为 done 的表不重扫（其台账已按表增量落库，不会重复入库）；
-//   - 断点为 pending 的表表示上次扫描未完成（进程中断），本轮整表重扫；
-//   - 断点为 failed 的表重扫成功即置 done，仍失败则保持 failed；
-//   - 本轮会重新枚举目标库，覆盖上次扫描尚未触及的表（无断点记录的表同样会被扫到）；
-//   - 全部表续扫成功后任务状态回到 done，否则保持 partial。
-func (s *Service) Resume(ctx context.Context, taskID, reportFormat, outDir string) (RetryResult, error) {
-	res, err := s.resumeImpl(ctx, taskID, reportFormat, outDir)
+// Resume 断点续扫：重扫未完成的表（会注册可暂停/超时的运行上下文）。
+func (s *Service) Resume(parent context.Context, taskID, reportFormat, outDir string) (RetryResult, error) {
+	ctx, run, cleanup := s.beginRun(parent, taskID)
+	defer cleanup()
+	res, err := s.resumeImpl(ctx, run, taskID, reportFormat, outDir)
+	if errors.Is(err, errTaskPaused) {
+		return res, nil
+	}
 	return s.runRetryResult(ctx, "task.resume", taskID, res, err)
 }
 
-func (s *Service) resumeImpl(ctx context.Context, taskID, reportFormat, outDir string) (RetryResult, error) {
+func (s *Service) resumeImpl(ctx context.Context, run *serviceRun, taskID, reportFormat, outDir string) (RetryResult, error) {
 	res := RetryResult{TaskID: taskID}
 	task, err := s.store.GetTask(ctx, taskID)
 	if err != nil {
@@ -31,6 +30,7 @@ func (s *Service) resumeImpl(ctx context.Context, taskID, reportFormat, outDir s
 	if task.Status == port.TaskStatusDone {
 		return res, fmt.Errorf("%w：任务已完成，没有未完成的表可续扫", ErrTaskNotRetryable)
 	}
+	opts := s.optionsFromTask(task)
 	doneSet, err := s.doneTableKeys(ctx, taskID)
 	if err != nil {
 		return res, err
@@ -54,12 +54,21 @@ func (s *Service) resumeImpl(ctx context.Context, taskID, reportFormat, outDir s
 		port.Field{Key: "任务", Value: taskID},
 		port.Field{Key: "已完成表数", Value: fmt.Sprintf("%d", len(doneSet))})
 
+	if err := s.waitLowPeakWindow(ctx, opts.lowPeakWindow); err != nil {
+		return s.resumeInterrupted(ctx, run, task, env, res, 0, scanOutcome{}, nil)
+	}
 	schemas, err := env.driver.ListSchemas(ctx, env.conn)
 	if err != nil {
+		if ctx.Err() != nil {
+			return s.resumeInterrupted(ctx, run, task, env, res, 0, scanOutcome{}, nil)
+		}
 		return res, fmt.Errorf("列举模式失败：%v", err)
 	}
 	kept := filterSchemas(schemas, scope)
-	out := s.scanTables(ctx, env.driver, env.conn, env.det, taskID, env.cfg.ID, kept, scope, doneSet)
+	out := s.scanTables(ctx, env.driver, env.conn, env.det, taskID, env.cfg.ID, kept, scope, doneSet, opts)
+	if ctx.Err() != nil || s.taskPaused(run) {
+		return s.resumeInterrupted(ctx, run, task, env, res, len(kept), out, kept)
+	}
 
 	failed, err := s.tableCountByState(ctx, taskID, checkpointStateFailed)
 	if err != nil {
@@ -99,14 +108,37 @@ func (s *Service) resumeImpl(ctx context.Context, taskID, reportFormat, outDir s
 		port.Field{Key: "未完成表", Value: fmt.Sprintf("%d", res.Remaining)})
 
 	if reportFormat != "" && outDir != "" {
-		page, ferr := s.store.ListFindings(ctx, port.FindingFilter{TaskID: taskID, Page: 1, Limit: 1000})
-		if ferr == nil {
-			if err := s.exportReport(ctx, taskID, env.cfg.ID, env.ver, page.Items, env.rules, reportFormat, outDir); err != nil {
+		if findings, ferr := s.loadAllFindings(ctx, taskID); ferr == nil {
+			if err := s.exportReport(ctx, taskID, env.cfg.ID, env.ver, findings, env.rules, reportFormat, outDir); err != nil {
 				return res, err
 			}
 		}
 	}
 	return res, nil
+}
+
+// resumeInterrupted 续扫被暂停或超时中断：暂停保留可续扫状态，超时标记失败。
+func (s *Service) resumeInterrupted(ctx context.Context, run *serviceRun, task port.ScanTask, env *scanEnv,
+	res RetryResult, schemas int, out scanOutcome, kept []port.Schema) (RetryResult, error) {
+	saveCtx := context.WithoutCancel(ctx)
+	if s.taskPaused(run) {
+		summary := taskSummaryOf(task)
+		summary.SchemaCount = schemas
+		summary.TableCount = len(out.Tables)
+		summary.ColumnCount = len(out.Columns)
+		summary.FailedCount = len(out.Failed)
+		summary.Message = fmt.Sprintf("任务已暂停，续扫中断，已完成 %d 张表", out.Scanned)
+		_ = s.store.UpdateTaskStatus(saveCtx, task.ID, port.TaskStatusPaused, summary)
+		s.log(saveCtx, port.LevelINFO, "断点续扫已暂停", port.Field{Key: "任务", Value: task.ID})
+		return res, errTaskPaused
+	}
+	reason := "续扫任务执行中断"
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		reason = fmt.Sprintf("任务执行超时（上限 %s）", s.taskTimeout)
+	}
+	_ = s.store.UpdateTaskStatus(saveCtx, task.ID, port.TaskStatusFailed, port.TaskSummary{Message: reason})
+	s.log(saveCtx, port.LevelERROR, "断点续扫中断", port.Field{Key: "任务", Value: task.ID}, port.Field{Key: "原因", Value: reason})
+	return res, fmt.Errorf("%s", reason)
 }
 
 // doneTableKeys 读取任务已完成的表（断点为 done）。

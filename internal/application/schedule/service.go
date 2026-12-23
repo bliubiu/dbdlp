@@ -57,12 +57,14 @@ func ParseCron(expr string, from time.Time) (time.Time, error) {
 
 // Service 调度服务：循环检查到期计划，触发批量扫描。
 type Service struct {
-	store   port.Store
-	scan    ScanExecutor
-	logger  port.Logger
-	ticker  *time.Ticker
-	done    chan struct{}
-	running bool
+	store        port.Store
+	scan         ScanExecutor
+	logger       port.Logger
+	ticker       *time.Ticker
+	done         chan struct{}
+	running      bool
+	reportFormat string
+	reportOutDir string
 }
 
 // ScanExecutor 调度触发扫描的最小接口（scan.Service 满足）。
@@ -70,9 +72,23 @@ type ScanExecutor interface {
 	RunBatch(ctx context.Context, dataSourceIDs []string, parallel int, reportFormat, outDir string)
 }
 
-// NewService 构造调度服务。
+// scheduledExecutor 支持低峰窗口的定时执行接口（scan.Service 额外实现）。
+type scheduledExecutor interface {
+	RunScheduled(ctx context.Context, dataSourceIDs []string, parallel int, reportFormat, outDir string)
+}
+
+// NewService 构造调度服务；默认定时扫描生成 HTML 报告。
 func NewService(st port.Store, scan ScanExecutor, logger port.Logger) *Service {
-	return &Service{store: st, scan: scan, logger: logger, done: make(chan struct{})}
+	return &Service{store: st, scan: scan, logger: logger, done: make(chan struct{}), reportFormat: "html"}
+}
+
+// WithReportOutput 配置定时扫描的报告格式与输出目录。
+func (s *Service) WithReportOutput(format, outDir string) *Service {
+	if strings.TrimSpace(format) != "" {
+		s.reportFormat = strings.TrimSpace(format)
+	}
+	s.reportOutDir = strings.TrimSpace(outDir)
+	return s
 }
 
 // Start 启动后台循环（每 30 秒检查一次到期计划）。
@@ -139,8 +155,14 @@ func (s *Service) tick(ctx context.Context) {
 		s.info(ctx, "定时扫描计划触发",
 			port.Field{Key: "计划", Value: plan.Name},
 			port.Field{Key: "数据源数", Value: fmt.Sprintf("%d", len(plan.DataSourceIDs))},
-			port.Field{Key: "下次触发", Value: plan.NextRunAt})
-		s.scan.RunBatch(ctx, plan.DataSourceIDs, plan.Parallel, "", "")
+			port.Field{Key: "下次触发", Value: plan.NextRunAt},
+			port.Field{Key: "报告格式", Value: s.reportFormat})
+		// 定时触发与手动触发口径一致：按配置自动生成报告；支持低峰窗口的执行器走 RunScheduled。
+		if se, ok := s.scan.(scheduledExecutor); ok {
+			se.RunScheduled(ctx, plan.DataSourceIDs, plan.Parallel, s.reportFormat, s.reportOutDir)
+		} else {
+			s.scan.RunBatch(ctx, plan.DataSourceIDs, plan.Parallel, s.reportFormat, s.reportOutDir)
+		}
 	}
 }
 

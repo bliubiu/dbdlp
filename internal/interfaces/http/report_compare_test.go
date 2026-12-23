@@ -61,14 +61,18 @@ func TestCompareReports(t *testing.T) {
 	}
 	var payload struct {
 		Data struct {
-			Added    []struct{ ColumnName string `json:"columnName"` } `json:"added"`
+			Added []struct {
+				ColumnName string `json:"columnName"`
+			} `json:"added"`
 			Escalated []struct {
 				ColumnName    string `json:"columnName"`
 				PrevRiskLevel string `json:"prevRiskLevel"`
 				RiskLevel     string `json:"riskLevel"`
 			} `json:"escalated"`
-			Resolved []struct{ ColumnName string `json:"columnName"` } `json:"resolved"`
-			Summary  struct {
+			Resolved []struct {
+				ColumnName string `json:"columnName"`
+			} `json:"resolved"`
+			Summary struct {
 				Added     int `json:"added"`
 				Escalated int `json:"escalated"`
 				Resolved  int `json:"resolved"`
@@ -101,6 +105,54 @@ func TestCompareReports(t *testing.T) {
 		res, _ := doRequest(t, env.handler, http.MethodGet, tc.url, token, nil)
 		if res.StatusCode == http.StatusOK {
 			t.Fatalf("%s 场景期望非 200", tc.why)
+		}
+	}
+}
+
+// TestCompareReportsEmptyLists 两次完全一致的任务对比时，三清单必须输出 [] 而非 null，
+// 否则前端读取 items.length 会抛异常。
+func TestCompareReportsEmptyLists(t *testing.T) {
+	env := newTestEnv(t)
+	token := env.login(t)
+	ctx := context.Background()
+	now := port.NowText()
+	for _, id := range []string{"task-a", "task-b"} {
+		if _, err := env.store.DB().Exec(`INSERT INTO scan_task
+			(id,data_source_id,status,rule_version,sample_rows,batch_size,concurrency,triggered_by,created_at,updated_at)
+			VALUES (?, 'ds-1', 'done', 'rv1', 20, 200, 2, 'admin', ?, ?)`, id, now, now); err != nil {
+			t.Fatalf("预置任务失败：%v", err)
+		}
+	}
+	for _, task := range []string{"task-a", "task-b"} {
+		if err := env.store.SaveFindings(ctx, []port.ColumnFinding{{
+			ID: "f-" + task, TaskID: task, DataSourceID: "ds-1", ColumnMetaID: "cm-mobile",
+			SchemaName: "app", TableName: "t_user", ColumnName: "mobile",
+			SensitiveTypes: []string{"MOBILE_PHONE"}, SampleTotal: 20, SampleHit: 10,
+			HitRatio: 0.5, RiskLevel: string(port.RiskHigh), ReviewStatus: "pending", CreatedAt: now, UpdatedAt: now,
+		}}); err != nil {
+			t.Fatalf("预置台账失败：%v", err)
+		}
+	}
+	res, body := doRequest(t, env.handler, http.MethodGet,
+		"/api/v1/reports/compare?baseTaskId=task-a&targetTaskId=task-b", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("对比期望 200，实际 %d：%s", res.StatusCode, string(body))
+	}
+	var payload struct {
+		Data struct {
+			Added     json.RawMessage `json:"added"`
+			Escalated json.RawMessage `json:"escalated"`
+			Resolved  json.RawMessage `json:"resolved"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatalf("解析响应失败：%v", err)
+	}
+	for name, raw := range map[string]json.RawMessage{
+		"added": payload.Data.Added, "escalated": payload.Data.Escalated, "resolved": payload.Data.Resolved,
+	} {
+		if string(raw) != "[]" {
+			t.Fatalf("%s 期望 []，实际 %s", name, string(raw))
 		}
 	}
 }

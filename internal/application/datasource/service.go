@@ -75,6 +75,8 @@ type AddInput struct {
 	IncludeSchemas string
 	ExcludeTables  string
 	ExcludeColumns string
+	Remark         string
+	Enabled        *bool
 }
 
 // Add 连接测试通过后，加密落库；返回新数据源 ID。
@@ -187,6 +189,7 @@ func (s *Service) toConfig(in AddInput, _ string) port.DataSourceConfig {
 	return port.DataSourceConfig{
 		Name: in.Name, Dialect: port.Dialect(in.Dialect), Host: in.Host, Port: in.Port,
 		ServiceName: in.ServiceName, Username: in.Username, Password: in.Password, DSN: in.DSN,
+		ConnTimeout: 10 * time.Second, QueryTimeout: 30 * time.Second,
 	}
 }
 
@@ -204,13 +207,18 @@ func (s *Service) encryptAndBuild(in AddInput) (port.DataSource, error) {
 		return port.DataSource{}, fmt.Errorf("加密 DSN 失败：%w", err)
 	}
 	now := time.Now().Format("2006-01-02 15:04:05.000")
+	enabled := true
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
 	return port.DataSource{
 		ID: application.GenID(), Name: in.Name, DisplayName: in.DisplayName, Dialect: port.Dialect(in.Dialect),
 		HostEnc: hostEnc, Port: in.Port, ServiceName: in.ServiceName, Username: in.Username,
 		PasswordEnc: passEnc, DSNEnc: dsnEnc, IncludeSchemas: in.IncludeSchemas,
 		ExcludeTables: in.ExcludeTables, ExcludeColumns: in.ExcludeColumns,
 		ConnMaxOpen: 2, ConnMaxIdle: 1, ConnTimeoutMs: 10000, QueryTimeoutMs: 30000,
-		LastTestAt: now, LastTestOk: true, Enabled: true, Remark: "", CreatedAt: now, UpdatedAt: now,
+		LastTestAt: now, LastTestOk: true, Enabled: enabled, Remark: strings.TrimSpace(in.Remark),
+		CreatedAt: now, UpdatedAt: now,
 	}, nil
 }
 

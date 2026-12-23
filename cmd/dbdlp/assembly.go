@@ -29,10 +29,10 @@ import (
 
 // App 进程级装配结果：持有根命令与需释放的资源。
 type App struct {
-	Root     *cobra.Command
-	logger   port.Logger
-	store    *store.SQLiteStore
-	closers  []func()
+	Root    *cobra.Command
+	logger  port.Logger
+	store   *store.SQLiteStore
+	closers []func()
 }
 
 // OnClose 注册进程退出时的资源释放回调。
@@ -105,6 +105,7 @@ func NewApp(configDir string) (*App, error) {
 	rulesLoader := func() ([]port.Rule, string, error) { return ruleSvc.Load(context.Background()) }
 
 	scanSvc := scan.NewService(st, driverFactory, reporterFactory, rulesLoader, cipher.Decrypt, logger, cfg.Scan.SampleRows, cfg.Scan.MaxTextLen).
+		WithExecutionDefaults(cfg.Scan.BatchSize, cfg.Scan.Concurrency, cfg.Scan.TaskTimeoutMin).
 		WithScheduling(cfg.Scan.BatchIntervalMs, cfg.Scan.LowPeakWindow).
 		WithAuditActor("cli")
 	// 任务完成 webhook 告警（[notify] 段，docs/05 §4.5 运营闭环）。
@@ -135,7 +136,7 @@ func NewApp(configDir string) (*App, error) {
 			staticEmbedded = true
 		}
 		// 定时扫描计划调度器（周期调度，docs/05 §4.5 运营闭环）。
-		schedSvc := schedule.NewService(st, scanSvc, logger)
+		schedSvc := schedule.NewService(st, scanSvc, logger).WithReportOutput("html", reportOutDir)
 		schedSvc.Start()
 		app.OnClose(schedSvc.Stop)
 		h, err := httpapi.New(httpapi.Deps{

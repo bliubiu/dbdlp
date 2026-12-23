@@ -116,7 +116,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
     set({ submitError: null });
     try {
-      // 单选走单数据源路径（同步执行、可跳详情）；多选走批量路径（后台并发执行）
+      // 单选走单数据源路径（后台异步执行、立即返回任务 ID）；多选走批量路径（后台并发执行）
       const single = draft.dataSourceIds.length === 1;
       const result: TaskCreateResult = await createTask({
         ...(single

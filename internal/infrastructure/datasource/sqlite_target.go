@@ -30,11 +30,12 @@ func (d *sqliteDriver) Connect(ctx context.Context, src port.DataSourceConfig) (
 		return nil, fmt.Errorf("打开 SQLite 失败：%w", err)
 	}
 	db.SetMaxOpenConns(1)
-	if err := db.PingContext(ctx); err != nil {
+	rc := &roConn{db: db, connTimeout: src.ConnTimeout, queryTimeout: src.QueryTimeout}
+	if err := rc.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("SQLite 连接测试失败：%w", err)
 	}
-	return &roConn{db: db}, nil
+	return rc, nil
 }
 
 func (d *sqliteDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

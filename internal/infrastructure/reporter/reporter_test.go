@@ -82,6 +82,53 @@ func TestReporters(t *testing.T) {
 	}
 }
 
+// TestHTMLReportConclusionFirst 验证报告先结论后明细：顶部结论摘要、
+// 扫描概况总结描述（含重点表治理），以及实例名展示。
+func TestHTMLReportConclusionFirst(t *testing.T) {
+	ctx := context.Background()
+	bundle := sampleBundle()
+	bundle.Task.DataSourceName = "dm180"
+	r, err := New(port.FormatHTML)
+	if err != nil {
+		t.Fatalf("New(html): %v", err)
+	}
+	path, err := r.Export(ctx, bundle, t.TempDir())
+	if err != nil {
+		t.Fatalf("Export(html): %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读取报告: %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "实例 <b>dm180</b>") {
+		t.Fatalf("实例名应展示可读实例名称 dm180")
+	}
+	ci := strings.Index(content, "结论摘要")
+	si := strings.Index(content, "扫描概况")
+	di := strings.Index(content, "高风险字段（")
+	if ci < 0 || si < 0 || di < 0 {
+		t.Fatalf("报告缺少结论摘要或扫描概况章节")
+	}
+	if !(ci < si && si < di) {
+		t.Fatalf("结论摘要应位于明细章节之前（结论=%d 扫描概况=%d 明细=%d）", ci, si, di)
+	}
+	if !strings.Contains(content, "重点表治理：</b>USERS 为高敏感字段集中表，建议核对业务必要性并纳入脱敏改造排期。") {
+		t.Fatalf("结论摘要缺少重点表治理结论")
+	}
+	if !strings.Contains(content, "总结：本次扫描覆盖 <b>1</b> 张表") {
+		t.Fatalf("扫描概况缺少总结描述")
+	}
+	// 扫描概况内不得再次重复重点表治理结论（仅保留在顶部结论摘要与第 7 章整改建议）。
+	sStart, sEnd := strings.Index(content, ">扫描概况</h2>"), strings.Index(content, ">风险汇总</h2>")
+	if sStart < 0 || sEnd <= sStart {
+		t.Fatalf("未定位到扫描概况章节范围")
+	}
+	if strings.Contains(content[sStart:sEnd], "重点表治理") {
+		t.Fatalf("扫描概况与结论摘要重复描述重点表治理")
+	}
+}
+
 // TestReportersInvalidUTF8 验证报告出口对脏数据的防御：即使动态字段含非法
 // UTF-8 字节（模拟数据库驱动字符集协商异常引入的 GBK 残留字节），HTML/Excel
 // 产物也必须保证浏览器/Excel 能正常解析（HTML 整体合法 UTF-8；xlsx 单元格内容合法 UTF-8）。
@@ -132,5 +179,47 @@ func TestReportersInvalidUTF8(t *testing.T) {
 				t.Fatalf("格式=%s 产物含非法 UTF-8 字节：% x", fmtName, head)
 			}
 		}
+	}
+}
+
+// TestReporterReexportDoesNotOverwrite 同一任务重复导出不得覆盖旧报告文件。
+func TestReporterReexportDoesNotOverwrite(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	r, err := New(port.FormatJSON)
+	if err != nil {
+		t.Fatalf("New(json): %v", err)
+	}
+	bundle := sampleBundle()
+	p1, err := r.Export(ctx, bundle, dir)
+	if err != nil {
+		t.Fatalf("首次导出失败：%v", err)
+	}
+	p2, err := r.Export(ctx, bundle, dir)
+	if err != nil {
+		t.Fatalf("二次导出失败：%v", err)
+	}
+	if p1 == p2 {
+		t.Fatalf("重复导出不应覆盖同一路径：%s", p1)
+	}
+	for _, p := range []string{p1, p2} {
+		if _, err := os.Stat(p); err != nil {
+			t.Fatalf("导出文件应存在 %s：%v", p, err)
+		}
+	}
+}
+
+// TestHTMLDonutEmpty 空台账时环形图中心必须显示 0 且不绘制虚假扇区。
+func TestHTMLDonutEmpty(t *testing.T) {
+	out := htmlDonut(map[string]int{})
+	if strings.Contains(out, "<circle") {
+		t.Fatalf("空数据不应绘制扇区：%s", out)
+	}
+	if !strings.Contains(out, `>0</text>`) {
+		t.Fatalf("空数据环形图中心应显示 0：%s", out)
+	}
+	nonzero := htmlDonut(map[string]int{"高": 2})
+	if !strings.Contains(nonzero, `>2</text>`) || !strings.Contains(nonzero, "<circle") {
+		t.Fatalf("非空数据环形图应显示真实总数并绘制扇区：%s", nonzero)
 	}
 }

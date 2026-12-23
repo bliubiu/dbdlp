@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"dbdlp/internal/application"
 	"dbdlp/internal/domain/port"
 )
 
@@ -131,7 +132,7 @@ func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		artifact := port.ReportArtifact{
-			TaskID: taskID, Format: f, FilePath: path, GeneratedBy: actor,
+			ID: application.GenID(), TaskID: taskID, Format: f, FilePath: path, GeneratedBy: actor,
 			CreatedAt: port.NowText(), UpdatedAt: port.NowText(),
 		}
 		if info, serr := os.Stat(path); serr == nil {
@@ -242,13 +243,39 @@ func (s *Server) buildReportBundle(r *http.Request, taskID string) (port.ReportB
 	if terr != nil {
 		return port.ReportBundle{}, errNotFound("指定的扫描任务不存在")
 	}
-	findings, ferr := s.store.ListFindings(r.Context(), port.FindingFilter{TaskID: taskID, Page: 1, Limit: 200})
-	if ferr != nil {
-		return port.ReportBundle{}, errInternal("读取字段台账失败")
+	// 实例名优先取实例名称（display_name），为空再回退实例标识。
+	if ds, derr := s.store.GetDataSource(r.Context(), t.DataSourceID); derr == nil {
+		if n := strings.TrimSpace(ds.DisplayName); n != "" {
+			t.DataSourceName = n
+		} else if ds.Name != "" {
+			t.DataSourceName = ds.Name
+		}
 	}
-	reviews, rerr := s.store.ListReviews(r.Context(), "", port.Pagination{Page: 1, Limit: 200})
-	if rerr != nil {
-		return port.ReportBundle{}, errInternal("读取复核记录失败")
+	// 分页拉取全量台账，避免单页条数截断报告明细。
+	var findings []port.ColumnFinding
+	for pageNo := 1; ; pageNo++ {
+		page, ferr := s.store.ListFindings(r.Context(), port.FindingFilter{TaskID: taskID, Page: pageNo, Limit: 200})
+		if ferr != nil {
+			return port.ReportBundle{}, errInternal("读取字段台账失败")
+		}
+		findings = append(findings, page.Items...)
+		if !page.HasMore || len(page.Items) == 0 {
+			break
+		}
+	}
+	// 只带入当前任务台账关联的复核记录，避免混入其他任务/数据源的复核数据。
+	var reviews []port.ReviewRecord
+	for _, f := range findings {
+		for pageNo := 1; ; pageNo++ {
+			page, rerr := s.store.ListReviews(r.Context(), f.ID, port.Pagination{Page: pageNo, Limit: 500})
+			if rerr != nil {
+				return port.ReportBundle{}, errInternal("读取复核记录失败")
+			}
+			reviews = append(reviews, page.Items...)
+			if !page.HasMore || len(page.Items) == 0 {
+				break
+			}
+		}
 	}
 	checkpoints, cerr := s.store.ListPendingCheckpoints(r.Context(), taskID)
 	if cerr != nil {
@@ -263,7 +290,7 @@ func (s *Server) buildReportBundle(r *http.Request, taskID string) (port.ReportB
 		rules = loaded
 	}
 	return port.ReportBundle{
-		Task: t, Findings: findings.Items, Rules: rules, Reviews: reviews.Items, Checkpoints: checkpoints,
+		Task: t, Findings: findings, Rules: rules, Reviews: reviews, Checkpoints: checkpoints,
 	}, nil
 }
 

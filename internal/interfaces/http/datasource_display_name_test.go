@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	apptesting "dbdlp/internal/application/testing"
 	"dbdlp/internal/application/datasource"
+	apptesting "dbdlp/internal/application/testing"
 	"dbdlp/internal/domain/port"
 )
 
@@ -19,9 +19,11 @@ import (
 
 type pingOKConn struct{}
 
-func (pingOKConn) Ping(context.Context) error             { return nil }
-func (pingOKConn) Query(context.Context, string, ...any) (port.Rows, error) { return nil, fmt.Errorf("未实现") }
-func (pingOKConn) Close() error                            { return nil }
+func (pingOKConn) Ping(context.Context) error { return nil }
+func (pingOKConn) Query(context.Context, string, ...any) (port.Rows, error) {
+	return nil, fmt.Errorf("未实现")
+}
+func (pingOKConn) Close() error { return nil }
 
 type pingOKDriver struct{}
 

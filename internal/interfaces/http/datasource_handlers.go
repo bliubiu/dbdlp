@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"dbdlp/internal/domain/port"
 )
@@ -96,6 +97,9 @@ func (s *Server) handleCreateDataSource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, err)
 		return
 	}
+	in.DisplayName = displayName
+	in.Remark = req.Remark
+	in.Enabled = req.Enabled
 	if err := s.checkNameFree(r, in.Name); err != nil {
 		writeError(w, err)
 		return
@@ -113,12 +117,6 @@ func (s *Server) handleCreateDataSource(w http.ResponseWriter, r *http.Request) 
 		}
 		writeAPIError(w, errInternal("新增数据源失败，请稍后重试"))
 		return
-	}
-	// 实例名称、备注与启用状态由应用层服务统一落库，此处按请求补齐（不触碰凭据字段）。
-	if err := s.applyDisplayNameRemarkEnabled(r.Context(), id, displayName, req.Remark, req.Enabled); err != nil {
-		s.log(r.Context(), port.LevelWARN, "数据源实例名称、备注或启用状态补写失败",
-			port.Field{Key: "数据源ID", Value: id},
-			port.Field{Key: "原因", Value: err.Error()})
 	}
 	s.audit(r.Context(), actor, actionDsCreate, "data_source", id, "新增数据源 "+in.Name, auditResultOK, "", clientIP(r))
 	s.log(r.Context(), port.LevelINFO, "新增数据源成功",
@@ -190,6 +188,8 @@ func (s *Server) handleTestDataSource(w http.ResponseWriter, r *http.Request) {
 		ID: ds.ID, Name: ds.Name, Dialect: ds.Dialect, Host: host, Port: ds.Port,
 		ServiceName: ds.ServiceName, Username: ds.Username, Password: pass, DSN: dsn,
 		MaxOpenConns: ds.ConnMaxOpen, MaxIdleConns: ds.ConnMaxIdle,
+		ConnTimeout:  time.Duration(ds.ConnTimeoutMs) * time.Millisecond,
+		QueryTimeout: time.Duration(ds.QueryTimeoutMs) * time.Millisecond,
 	}
 	start := nowMillis()
 	terr := s.dsSvc.Test(r.Context(), cfg)

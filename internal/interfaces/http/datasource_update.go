@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"dbdlp/internal/domain/port"
 )
@@ -138,13 +139,16 @@ func (s *Server) handleUpdateDataSource(w http.ResponseWriter, r *http.Request) 
 		newRemark = strings.TrimSpace(*req.Remark)
 	}
 
-	// 凭据相关字段变更判定：主机、端口、服务名、账号、口令、连接串
-	credentialChanged := newHost != host || newPort != ds.Port || newService != ds.ServiceName ||
+	// 凭据相关字段变更判定：数据库类型、主机、端口、服务名、账号、口令、连接串
+	credentialChanged := newDialect != string(ds.Dialect) || newHost != host || newPort != ds.Port || newService != ds.ServiceName ||
 		newUser != ds.Username || newPass != pass || newDSN != dsn
 	if credentialChanged {
 		cfg := port.DataSourceConfig{
-			Name: newName, Dialect: port.Dialect(newDialect), Host: newHost, Port: newPort,
+			ID: ds.ID, Name: newName, Dialect: port.Dialect(newDialect), Host: newHost, Port: newPort,
 			ServiceName: newService, Username: newUser, Password: newPass, DSN: newDSN,
+			MaxOpenConns: ds.ConnMaxOpen, MaxIdleConns: ds.ConnMaxIdle,
+			ConnTimeout:  time.Duration(ds.ConnTimeoutMs) * time.Millisecond,
+			QueryTimeout: time.Duration(ds.QueryTimeoutMs) * time.Millisecond,
 		}
 		if terr := s.dsSvc.Test(r.Context(), cfg); terr != nil {
 			s.audit(r.Context(), actor, actionDsUpdate, "data_source", ds.ID,

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -89,12 +90,13 @@ func htmlRiskBadge(level string) string {
 func htmlDonut(counts map[string]int) string {
 	order := []string{"高", "中", "低", "待复核"}
 	fills := map[string]string{"高": htmlRiskHighFill, "中": htmlRiskMedFill, "低": htmlRiskLowFill, "待复核": htmlRiskPendFill}
-	total := 0
+	realTotal := 0
 	for _, k := range order {
-		total += counts[k]
+		realTotal += counts[k]
 	}
-	if total == 0 {
-		total = 1
+	denom := realTotal
+	if denom == 0 {
+		denom = 1
 	}
 	var segs strings.Builder
 	off := 25.0
@@ -105,11 +107,11 @@ func htmlDonut(counts map[string]int) string {
 			continue
 		}
 		segs.WriteString(fmt.Sprintf(`<circle r="40" cx="60" cy="60" fill="none" stroke="%s" stroke-width="18" stroke-dasharray="%.1f %.1f" stroke-dashoffset="%.1f" transform="rotate(-90 60 60)"/>`,
-			fills[k], float64(v)/float64(total)*c, c, -off))
-		off += float64(v) / float64(total) * c
+			fills[k], float64(v)/float64(denom)*c, c, -off))
+		off += float64(v) / float64(denom) * c
 	}
 	return fmt.Sprintf(`<svg viewBox="0 0 120 120" width="170" height="170">%s<text x="60" y="57" text-anchor="middle" font-size="20" font-weight="700" fill="#344054">%d</text><text x="60" y="72" text-anchor="middle" font-size="8" fill="#667085">敏感字段总数</text></svg>`,
-		segs.String(), total)
+		segs.String(), realTotal)
 }
 
 // htmlHbar 水平条形图（C2 识别率 / C3 类型 TOP）。
@@ -158,6 +160,62 @@ func htmlNote(s string) string {
 	return fmt.Sprintf(`<p style="font-size:12px;color:%s;background:#F7F9FC;border-radius:8px;padding:8px 12px">%s</p>`, htmlMuted, s)
 }
 
+// highRiskTableNames 高风险字段集中表：按高风险字段数降序、表名升序去重。
+func highRiskTableNames(fs []port.ColumnFinding) []string {
+	cnt := map[string]int{}
+	for _, f := range fs {
+		cnt[f.TableName]++
+	}
+	names := make([]string, 0, len(cnt))
+	for k := range cnt {
+		names = append(names, k)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if cnt[names[i]] != cnt[names[j]] {
+			return cnt[names[i]] > cnt[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	return names
+}
+
+// htmlConclusionCard 报告顶部结论摘要：先交代总体结论、重点表治理与处置建议，再展开明细。
+func htmlConclusionCard(tableSet map[string]bool, findings, highF, medF, pendF []port.ColumnFinding) string {
+	var items strings.Builder
+	add := func(s string) {
+		items.WriteString(fmt.Sprintf(`<li style="margin:5px 0;font-size:13px;line-height:1.7">%s</li>`, s))
+	}
+	if len(findings) == 0 {
+		add("本次扫描未发现敏感字段，暂无需要整改的高风险项。")
+	} else {
+		add(fmt.Sprintf("<b>总体结论：</b>本次扫描命中敏感字段 <b>%d</b> 个，涉及 <b>%d</b> 张表，其中高风险 <b>%d</b> 个、中风险 <b>%d</b> 个、待复核 <b>%d</b> 个。",
+			len(findings), len(tableSet), len(highF), len(medF), len(pendF)))
+	}
+	if names := highRiskTableNames(highF); len(names) > 0 {
+		add(fmt.Sprintf("<b>重点表治理：</b>%s 为高敏感字段集中表，建议核对业务必要性并纳入脱敏改造排期。", esc(strings.Join(names, "、"))))
+		add(fmt.Sprintf("<b>优先整改：</b>高风险明文字段 %d 个，优先按分类分级要求改造为加密存储（AES-256-GCM）或展示侧掩码，并收敛访问权限。", len(highF)))
+	}
+	if len(pendF) > 0 {
+		add(fmt.Sprintf("<b>复核提醒：</b>待复核字段 %d 个，需人工确认后写入台账并同步下游治理平台。", len(pendF)))
+	}
+	return fmt.Sprintf(`<div style="border:1px solid %s;border-left:4px solid %s;background:#F5F8FF;border-radius:10px;padding:14px 18px;margin:18px 0 4px">`+
+		`<div style="font-size:15px;font-weight:700;color:%s;margin-bottom:4px">结论摘要</div><ul style="margin:4px 0 0;padding-left:20px">%s</ul></div>`,
+		htmlBorder, htmlAccent, htmlFg, items.String())
+}
+
+// htmlOverviewSummary 扫描概况总结描述：一句话概览扫描结果；重点表治理等处置建议统一收敛到顶部结论摘要，避免重复。
+func htmlOverviewSummary(tableSet map[string]bool, findings, highF, medF, pendF []port.ColumnFinding) string {
+	var text string
+	if len(findings) == 0 {
+		text = "总结：本次扫描未发现敏感字段，暂无需要整改的高风险项。"
+	} else {
+		text = fmt.Sprintf("总结：本次扫描覆盖 <b>%d</b> 张表，命中敏感字段 <b>%d</b> 个，其中高风险 <b>%d</b> 个（占比 %.0f%%），是本次整改重点；处置建议见顶部「结论摘要」与第 7 章整改建议。",
+			len(tableSet), len(findings), len(highF), float64(len(highF))/float64(len(findings))*100)
+	}
+	return fmt.Sprintf(`<div style="font-size:13px;line-height:1.7;color:%s;background:#F5F8FF;border-left:3px solid %s;border-radius:6px;padding:10px 14px;margin:0 0 12px">%s</div>`,
+		htmlFg, htmlAccent, text)
+}
+
 // htmlSampleCell 掩码样例单元格（--sample-* 形态，仅掩码值）。
 func htmlSampleCell(s string) string {
 	return fmt.Sprintf(`<code title="样例已脱敏，平台不展示完整明文" style="font-family:ui-monospace,monospace;font-size:11.5px;background:%s;color:#475467;border:1px solid %s;border-radius:6px;padding:1px 6px">%s</code>`,
@@ -192,8 +250,17 @@ func (r *htmlReporter) Export(_ context.Context, bundle port.ReportBundle, outDi
 	for _, f := range findings {
 		risk4[uiRisk4(f.RiskLevel)]++
 		formCnt[storageFormCN(f.StorageForm)]++
-		for _, h := range f.Hits {
-			typeCnt[h.SensitiveType]++
+		if len(f.Hits) > 0 {
+			for _, h := range f.Hits {
+				typeCnt[h.SensitiveType]++
+			}
+			continue
+		}
+		// 台账重导出场景不携带命中明细，回退按字段敏感类型计数，避免 C3 为空。
+		for _, t := range f.SensitiveTypes {
+			if t != "" {
+				typeCnt[t]++
+			}
 		}
 	}
 	var highF, medF, pendF []port.ColumnFinding
@@ -229,14 +296,19 @@ func (r *htmlReporter) Export(_ context.Context, bundle port.ReportBundle, outDi
 	for _, f := range findings {
 		tableSet[f.TableName] = true
 	}
-	s1 := fmt.Sprintf(`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">%s%s%s%s</div>%s%s`,
+	// 结论摘要：报告顶部先展示结论，后续章节再列明细（docs/04 §4 结论先行）。
+	b.WriteString(htmlConclusionCard(tableSet, findings, highF, medF, pendF))
+
+	var s1 strings.Builder
+	s1.WriteString(fmt.Sprintf(`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">%s%s%s%s</div>`,
 		htmlKPI(fmt.Sprintf("%d", len(tableSet)), "涉及表数"),
 		htmlKPI(fmt.Sprintf("%d", len(findings)), "命中敏感字段"),
 		htmlKPI(fmt.Sprintf("%d", len(highF)), "高风险字段"),
-		htmlKPI(fmt.Sprintf("%d", len(pendF)), "待复核字段"),
-		htmlHbar([][2]interface{}{{"命中敏感字段", len(findings)}, {"高风险字段", len(highF)}, {"中风险字段", len(medF)}}, htmlAccent),
-		htmlNote("口径：台账命中范围统计；全部扫描字段数见任务进度接口。"))
-	b.WriteString(htmlSection(1, "扫描概况", s1))
+		htmlKPI(fmt.Sprintf("%d", len(pendF)), "待复核字段")))
+	s1.WriteString(htmlOverviewSummary(tableSet, findings, highF, medF, pendF))
+	s1.WriteString(htmlHbar([][2]interface{}{{"命中敏感字段", len(findings)}, {"高风险字段", len(highF)}, {"中风险字段", len(medF)}}, htmlAccent))
+	s1.WriteString(htmlNote("口径：台账命中范围统计；全部扫描字段数见任务进度接口。"))
+	b.WriteString(htmlSection(1, "扫描概况", s1.String()))
 
 	// ② 风险汇总
 	total4 := len(findings)

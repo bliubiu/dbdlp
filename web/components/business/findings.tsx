@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { isSemanticFinding, sensitiveTypeLabel } from '@/lib/format';
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
+import { Badge, Card, CardContent, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -167,7 +167,7 @@ export function MaskedSampleCell({ value }: { value: string }) {
 
 /* -------------------------------------------------------- *FindingFacetPanel */
 
-/** 左侧分面筛选面板（可折叠） */
+/** 顶部横向筛选栏（P07：筛选在上、全宽台账表格在下，避免表格被挤压出横向滚动） */
 export function FindingFacetPanel({
   keyword,
   riskLevel,
@@ -192,18 +192,9 @@ export function FindingFacetPanel({
   onReset: () => void;
 }) {
   return (
-    <Card className="sticky top-[var(--space-3)]">
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-[var(--space-2)]">
-          <ListFilter size={20} aria-hidden="true" />
-          筛选
-        </CardTitle>
-        <Button variant="ghost" size="sm" onClick={onReset}>
-          重置
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-[var(--space-3)]">
-        <div className="flex flex-col gap-[var(--space-1)]">
+    <Card>
+      <CardContent className="flex flex-wrap items-end gap-[var(--space-3)] p-[var(--card-padding)]">
+        <div className="flex min-w-[240px] flex-1 flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-keyword"
             className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
@@ -218,7 +209,7 @@ export function FindingFacetPanel({
           />
         </div>
 
-        <div className="flex flex-col gap-[var(--space-1)]">
+        <div className="flex w-[150px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-risk"
             className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
@@ -241,7 +232,7 @@ export function FindingFacetPanel({
           </Select>
         </div>
 
-        <div className="flex flex-col gap-[var(--space-1)]">
+        <div className="flex w-[150px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-review"
             className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
@@ -262,7 +253,7 @@ export function FindingFacetPanel({
           </Select>
         </div>
 
-        <div className="flex flex-col gap-[var(--space-1)]">
+        <div className="flex w-[220px] flex-col gap-[var(--space-1)]">
           <label
             htmlFor="finding-task"
             className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg)]"
@@ -283,6 +274,11 @@ export function FindingFacetPanel({
             </SelectContent>
           </Select>
         </div>
+
+        <Button variant="secondary" size="sm" className="h-[var(--input-height)]" onClick={onReset}>
+          <ListFilter size={16} aria-hidden="true" />
+          重置筛选
+        </Button>
       </CardContent>
     </Card>
   );
@@ -650,55 +646,57 @@ export function FindingTable({
   return (
     <Card>
       <CardContent className="p-0">
-        <table className="w-full border-collapse text-[var(--text-sm)]">
-          <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <th
-                    key={header.id}
-                    className="h-[var(--table-row-h)] px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
-                  >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {table.getRowModel().rows.length === 0 ? (
-              <tr>
-                <td colSpan={table.getVisibleLeafColumns().length} className="h-[180px] text-center">
-                  <div className="flex flex-col items-center gap-[var(--space-2)]">
-                    <Inbox size={24} aria-hidden="true" className="text-[var(--meta)]" />
-                    <p className="text-[var(--text-sm)] text-[var(--muted)]">当前筛选条件下没有命中字段</p>
-                    <p className="text-[var(--text-xs)] text-[var(--meta)]">
-                      调整筛选条件，或先在扫描任务中完成一次识别
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="bg-[var(--table-row-bg)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--table-row-bg-hover)]"
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] align-middle text-[var(--fg-2)]"
+        <div className="w-full overflow-x-auto">
+          <table className="w-full border-collapse text-[var(--text-sm)]">
+            <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <tr key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => (
+                    <th
+                      key={header.id}
+                      className="h-[var(--table-row-h)] whitespace-nowrap px-[var(--space-3)] py-[var(--table-cell-py)] text-left align-middle text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--table-header-fg)]"
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </th>
                   ))}
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ))}
+            </thead>
+            <tbody>
+              {table.getRowModel().rows.length === 0 ? (
+                <tr>
+                  <td colSpan={table.getVisibleLeafColumns().length} className="h-[180px] text-center">
+                    <div className="flex flex-col items-center gap-[var(--space-2)]">
+                      <Inbox size={24} aria-hidden="true" className="text-[var(--meta)]" />
+                      <p className="text-[var(--text-sm)] text-[var(--muted)]">当前筛选条件下没有命中字段</p>
+                      <p className="text-[var(--text-xs)] text-[var(--meta)]">
+                        调整筛选条件，或先在扫描任务中完成一次识别
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                table.getRowModel().rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="bg-[var(--table-row-bg)] transition-colors duration-[var(--motion-fast)] hover:bg-[var(--table-row-bg-hover)]"
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <td
+                        key={cell.id}
+                        className="whitespace-nowrap px-[var(--space-3)] py-[var(--table-cell-py)] align-middle text-[var(--fg-2)]"
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </CardContent>
     </Card>
   );

@@ -182,18 +182,10 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
       serviceName: values.dialect === 'dameng' ? '' : values.serviceName.trim(),
       username: values.username.trim(),
       password: values.password,
-      // 后端契约：三个范围为逗号分隔 string（ContainsToken 按 , 切分），非数组
+      // 后端契约：三个范围为分隔字符串，兼容中英文逗号、分号、换行与正则
       includeSchemas: normalizeScopeList(values.includeSchemas),
-      excludeTables: values.excludeTables
-        .split(/[\n,]/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(','),
-      excludeColumns: values.excludeColumns
-        .split(/[\n,]/)
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(','),
+      excludeTables: normalizeScopeList(values.excludeTables),
+      excludeColumns: normalizeScopeList(values.excludeColumns),
     };
 
     try {
@@ -231,13 +223,30 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
   },
 }));
 
-/** 逗号分隔范围串规整：兼容中英文逗号，去空白与空项，输出英文逗号分隔 */
+/**
+ * 范围串规整：兼容中英文逗号、中英文分号、换行与 JSON 数组；
+ * 含分号/换行时仅按分号/换行切分，避免破坏正则中的 {m,n}；
+ * 含正则元字符的项用分号连接，普通项输出英文逗号分隔。
+ */
 export function normalizeScopeList(value: string): string {
-  return value
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .join(',');
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    try {
+      const arr = JSON.parse(trimmed);
+      if (Array.isArray(arr)) {
+        return arr.map((v) => String(v).trim()).filter(Boolean).join(',');
+      }
+    } catch {
+      /* 非合法 JSON，继续按分隔符处理 */
+    }
+  }
+  const parts = /[;；\n\r\t]/.test(trimmed)
+    ? trimmed.split(/[;；\n\r\t]+/)
+    : trimmed.split(/[,，]/);
+  const items = parts.map((s) => s.trim()).filter(Boolean);
+  const hasRegex = items.some((s) => /[\^$*+?()[\]{}|\\]/.test(s));
+  return items.join(hasRegex ? ';' : ',');
 }
 
 /** 从后端中文校验消息推断出错字段（仅用于 1001 的就近回显） */

@@ -84,7 +84,8 @@ func (s *SQLiteStore) CountTaskProgress(ctx context.Context, taskID string) (por
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM column_meta WHERE task_id=?`, taskID).Scan(&st.Columns); err != nil {
 		return st, err
 	}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM scan_checkpoint WHERE task_id=? AND state='done'`, taskID).Scan(&st.CheckpointsDone); err != nil {
+	// 断点表数仅统计真实表（排除「模式/*」模式级失败标记，避免进度虚增）。
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM scan_checkpoint WHERE task_id=? AND state='done' AND table_meta_id NOT LIKE '%/*'`, taskID).Scan(&st.CheckpointsDone); err != nil {
 		return st, err
 	}
 	return st, nil

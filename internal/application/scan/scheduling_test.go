@@ -2,6 +2,9 @@
 package scan
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -39,5 +42,28 @@ func TestParseHM(t *testing.T) {
 		if _, err := parseHM(bad); err == nil {
 			t.Errorf("期望拒绝：%q", bad)
 		}
+	}
+}
+
+// TestWaitLowPeakWindow 低峰窗口等待：空/非法窗口立即返回；窗口外可被取消，避免任务无限阻塞。
+func TestWaitLowPeakWindow(t *testing.T) {
+	svc := &Service{}
+	if err := svc.waitLowPeakWindow(context.Background(), ""); err != nil {
+		t.Fatalf("空窗口应立即返回：%v", err)
+	}
+	if err := svc.waitLowPeakWindow(context.Background(), "非法窗口"); err != nil {
+		t.Fatalf("非法窗口应视为不限低峰：%v", err)
+	}
+	now := time.Now()
+	startH := (now.Hour() + 2) % 24
+	endH := (startH + 1) % 24
+	window := fmt.Sprintf("%02d:00-%02d:00", startH, endH)
+	if inLowPeakWindow(now, window) {
+		t.Skipf("当前时间恰在测试窗口 %s 内，跳过取消等待断言", window)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if err := svc.waitLowPeakWindow(ctx, window); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("窗口外等待应随上下文取消返回 DeadlineExceeded，实际 %v", err)
 	}
 }

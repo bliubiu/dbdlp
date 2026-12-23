@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -18,7 +20,10 @@ func (d *damengDriver) Dialect() port.Dialect { return port.DialectDameng }
 func (d *damengDriver) Connect(ctx context.Context, src port.DataSourceConfig) (port.ReadOnlyConn, error) {
 	// 达梦不需要服务名/库名：登录账号即默认模式（chunanyong/dm 传入 schema 会执行 set schema，
 	// 把不存在的库名当模式名会报 -2103 无效的模式名），连接串只保留账号、口令、主机与端口。
-	dsn := damengDSN(src)
+	dsn := strings.TrimSpace(src.DSN)
+	if dsn == "" {
+		dsn = damengDSN(src)
+	}
 	db, err := sql.Open("dm", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开达梦连接失败：%w", err)
@@ -26,16 +31,22 @@ func (d *damengDriver) Connect(ctx context.Context, src port.DataSourceConfig) (
 	if src.MaxOpenConns > 0 {
 		db.SetMaxOpenConns(src.MaxOpenConns)
 	}
-	if err := db.PingContext(ctx); err != nil {
+	rc := &roConn{db: db, connTimeout: src.ConnTimeout, queryTimeout: src.QueryTimeout}
+	if err := rc.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("达梦连接测试失败（主机不可达或凭据错误）：%w", err)
 	}
-	return &roConn{db: db}, nil
+	return rc, nil
 }
 
-// damengDSN 构造达梦连接串：不使用服务名/库名（服务名也不拼作 schema 参数）。
+// damengDSN 构造达梦连接串：不使用服务名/库名（服务名也不拼作 schema 参数），口令做 URL 转义。
 func damengDSN(src port.DataSourceConfig) string {
-	return fmt.Sprintf("dm://%s:%s@%s:%d", src.Username, src.Password, src.Host, src.Port)
+	u := &url.URL{
+		Scheme: "dm",
+		User:   url.UserPassword(src.Username, src.Password),
+		Host:   net.JoinHostPort(src.Host, strconv.Itoa(src.Port)),
+	}
+	return u.String()
 }
 
 func (d *damengDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

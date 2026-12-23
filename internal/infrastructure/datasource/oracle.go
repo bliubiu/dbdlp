@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -16,22 +18,34 @@ type oracleDriver struct{}
 func (d *oracleDriver) Dialect() port.Dialect { return port.DialectOracle }
 
 func (d *oracleDriver) Connect(ctx context.Context, src port.DataSourceConfig) (port.ReadOnlyConn, error) {
-	dsn := fmt.Sprintf("oracle://%s:%s@%s:%d/%s", src.Username, src.Password, src.Host, src.Port, src.ServiceName)
+	dsn := strings.TrimSpace(src.DSN)
+	if dsn == "" {
+		dsn = oracleDSN(src)
+	}
 	db, err := sql.Open("oracle", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开 Oracle 连接失败：%w", err)
 	}
-	if src.QueryTimeout > 0 {
-		db.SetConnMaxLifetime(src.QueryTimeout)
-	}
 	if src.MaxOpenConns > 0 {
 		db.SetMaxOpenConns(src.MaxOpenConns)
 	}
-	if err := db.PingContext(ctx); err != nil {
+	rc := &roConn{db: db, connTimeout: src.ConnTimeout, queryTimeout: src.QueryTimeout}
+	if err := rc.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("Oracle 连接测试失败（主机不可达或凭据错误）：%w", err)
 	}
-	return &roConn{db: db}, nil
+	return rc, nil
+}
+
+// oracleDSN 构造 Oracle 连接串：账号/口令按 URL 规则转义，避免特殊字符破坏连接串。
+func oracleDSN(src port.DataSourceConfig) string {
+	u := &url.URL{
+		Scheme: "oracle",
+		User:   url.UserPassword(src.Username, src.Password),
+		Host:   net.JoinHostPort(src.Host, strconv.Itoa(src.Port)),
+		Path:   "/" + src.ServiceName,
+	}
+	return u.String()
 }
 
 func (d *oracleDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

@@ -229,16 +229,32 @@ func newReportCmd(d *Deps) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("读取任务失败：%w", err)
 			}
-			page, err := d.Store.ListFindings(ctx, port.FindingFilter{TaskID: taskID})
-			if err != nil {
-				return fmt.Errorf("读取台账失败：%w", err)
+			// 分页拉取全量台账，避免默认单页条数截断报告明细。
+			var findings []port.ColumnFinding
+			for pageNo := 1; ; pageNo++ {
+				page, err := d.Store.ListFindings(ctx, port.FindingFilter{TaskID: taskID, Page: pageNo, Limit: 200})
+				if err != nil {
+					return fmt.Errorf("读取台账失败：%w", err)
+				}
+				findings = append(findings, page.Items...)
+				if !page.HasMore || len(page.Items) == 0 {
+					break
+				}
 			}
 			rules, version, err := d.RulesLoader()
 			if err != nil {
 				return fmt.Errorf("加载规则失败：%w", err)
 			}
 			_ = version
-			bundle := port.ReportBundle{Task: task, Findings: page.Items, Rules: rules}
+			// 实例名优先取实例名称（display_name），为空再回退实例标识。
+			if ds, derr := d.Store.GetDataSource(ctx, task.DataSourceID); derr == nil {
+				if n := strings.TrimSpace(ds.DisplayName); n != "" {
+					task.DataSourceName = n
+				} else if ds.Name != "" {
+					task.DataSourceName = ds.Name
+				}
+			}
+			bundle := port.ReportBundle{Task: task, Findings: findings, Rules: rules}
 			var paths []string
 			for _, f := range splitFormats(format) {
 				r, err := d.ReporterFactory(port.ReportFormat(f))

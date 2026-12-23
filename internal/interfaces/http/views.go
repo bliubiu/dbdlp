@@ -41,10 +41,10 @@ type DataSourceView struct {
 	LastTestOk     bool   `json:"lastTestOk"`
 	// ConnectionState 连接状态：unknown（未验证）/ ok（连接正常）/ failed（连接异常）。
 	ConnectionState string `json:"connectionState"`
-	Enabled        bool   `json:"enabled"`
-	Remark         string `json:"remark"`
-	CreatedAt      string `json:"createdAt"`
-	UpdatedAt      string `json:"updatedAt"`
+	Enabled         bool   `json:"enabled"`
+	Remark          string `json:"remark"`
+	CreatedAt       string `json:"createdAt"`
+	UpdatedAt       string `json:"updatedAt"`
 }
 
 // newDataSourceView 由领域实体构造对外视图。

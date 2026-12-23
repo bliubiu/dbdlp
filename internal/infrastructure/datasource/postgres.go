@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -19,8 +21,10 @@ type postgresDriver struct{}
 func (d *postgresDriver) Dialect() port.Dialect { return port.DialectPostgres }
 
 func (d *postgresDriver) Connect(ctx context.Context, src port.DataSourceConfig) (port.ReadOnlyConn, error) {
-	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=disable connect_timeout=10",
-		src.Host, src.Port, src.Username, src.Password, src.ServiceName)
+	dsn := strings.TrimSpace(src.DSN)
+	if dsn == "" {
+		dsn = postgresDSN(src)
+	}
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("打开 PostgreSQL 连接失败：%w", err)
@@ -28,14 +32,33 @@ func (d *postgresDriver) Connect(ctx context.Context, src port.DataSourceConfig)
 	if src.MaxOpenConns > 0 {
 		db.SetMaxOpenConns(src.MaxOpenConns)
 	}
-	if src.QueryTimeout > 0 {
-		db.SetConnMaxLifetime(src.QueryTimeout)
-	}
-	if err := db.PingContext(ctx); err != nil {
+	rc := &roConn{db: db, connTimeout: src.ConnTimeout, queryTimeout: src.QueryTimeout}
+	if err := rc.Ping(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("PostgreSQL 连接测试失败（主机不可达或凭据错误）：%w", err)
 	}
-	return &roConn{db: db}, nil
+	return rc, nil
+}
+
+// postgresDSN 构造 PostgreSQL URL 连接串：账号/口令转义，禁止 SSL 降级由显式参数固定。
+func postgresDSN(src port.DataSourceConfig) string {
+	u := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(src.Username, src.Password),
+		Host:   net.JoinHostPort(src.Host, strconv.Itoa(src.Port)),
+		Path:   "/" + src.ServiceName,
+	}
+	q := u.Query()
+	q.Set("sslmode", "disable")
+	timeout := 10
+	if src.ConnTimeout > 0 {
+		if sec := int(src.ConnTimeout.Seconds()); sec > 0 {
+			timeout = sec
+		}
+	}
+	q.Set("connect_timeout", strconv.Itoa(timeout))
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 func (d *postgresDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

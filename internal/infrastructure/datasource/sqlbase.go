@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	// 注册数据库驱动：go-ora(v2)→"oracle"，达梦→"dm"，modernc→"sqlite"。
 	"dbdlp/internal/domain/port"
@@ -17,21 +18,53 @@ import (
 
 // roConn 只读连接封装（database/sql）。
 type roConn struct {
-	db *sql.DB
+	db           *sql.DB
+	connTimeout  time.Duration
+	queryTimeout time.Duration
 }
 
-func (c *roConn) Ping(ctx context.Context) error { return c.db.PingContext(ctx) }
+// Ping 连接探活；配置了连接超时时在探活上下文中生效。
+func (c *roConn) Ping(ctx context.Context) error {
+	if c.connTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.connTimeout)
+		defer cancel()
+	}
+	return c.db.PingContext(ctx)
+}
 
 // Query 执行只读查询；入口处白名单校验，拒绝任何写/DDL/多语句/注释绕过。
 func (c *roConn) Query(ctx context.Context, q string, args ...any) (port.Rows, error) {
 	if err := guardReadOnly(q); err != nil {
 		return nil, err
 	}
+	if c.queryTimeout > 0 {
+		qctx, cancel := context.WithTimeout(ctx, c.queryTimeout)
+		rows, err := c.db.QueryContext(qctx, q, args...)
+		if err != nil {
+			cancel()
+			return nil, fmt.Errorf("只读查询失败：%w", err)
+		}
+		// 超时上下文必须随结果集关闭而释放，不能在 Query 返回时立即取消，否则读取行会报 context canceled。
+		return &timeoutRows{Rows: rows, cancel: cancel}, nil
+	}
 	rows, err := c.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("只读查询失败：%w", err)
 	}
 	return rows, nil
+}
+
+// timeoutRows 查询超时结果集包装：Close 时释放超时上下文。
+type timeoutRows struct {
+	*sql.Rows
+	cancel context.CancelFunc
+}
+
+func (r *timeoutRows) Close() error {
+	err := r.Rows.Close()
+	r.cancel()
+	return err
 }
 
 func (c *roConn) Close() error { return c.db.Close() }

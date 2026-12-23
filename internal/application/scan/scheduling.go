@@ -61,16 +61,27 @@ func parseHM(v string) (int, error) {
 	return h*60 + m, nil
 }
 
-// waitLowPeak 低峰窗口外暂停查询：轮询等待直至进入窗口或 ctx 取消。
+// waitLowPeak 使用服务默认低峰窗口等待（兼容旧调用）。
 func (s *Service) waitLowPeak(ctx context.Context) error {
-	if s.lowPeakWindow == "" {
+	return s.waitLowPeakWindow(ctx, s.lowPeakWindow)
+}
+
+// waitLowPeakWindow 低峰窗口外暂停查询：轮询等待直至进入窗口或 ctx 取消。
+// window 为空或非法表示不限低峰，立即返回。
+func (s *Service) waitLowPeakWindow(ctx context.Context, window string) error {
+	window = normalizeWindow(window)
+	if window == "" {
 		return nil
 	}
-	if inLowPeakWindow(time.Now(), s.lowPeakWindow) {
+	if inLowPeakWindow(time.Now(), window) {
+		return nil
+	}
+	if _, err := parseWindow(window); err != nil {
+		// 非法窗口视为不限低峰，避免任务永久等待。
 		return nil
 	}
 	s.log(ctx, port.LevelINFO, "处于低峰窗口外，暂停采样查询",
-		port.Field{Key: "低峰窗口", Value: s.lowPeakWindow})
+		port.Field{Key: "低峰窗口", Value: window})
 	const poll = 30 * time.Second
 	for {
 		select {
@@ -78,12 +89,27 @@ func (s *Service) waitLowPeak(ctx context.Context) error {
 			return ctx.Err()
 		case <-time.After(poll):
 		}
-		if inLowPeakWindow(time.Now(), s.lowPeakWindow) {
+		if inLowPeakWindow(time.Now(), window) {
 			s.log(ctx, port.LevelINFO, "进入低峰窗口，恢复采样查询",
-				port.Field{Key: "低峰窗口", Value: s.lowPeakWindow})
+				port.Field{Key: "低峰窗口", Value: window})
 			return nil
 		}
 	}
+}
+
+// parseWindow 校验低峰窗口格式（"HH:MM-HH:MM"，允许跨午夜）。
+func parseWindow(window string) (bool, error) {
+	parts := strings.Split(window, "-")
+	if len(parts) != 2 {
+		return false, fmt.Errorf("低峰窗口格式非法：%s", window)
+	}
+	if _, err := parseHM(parts[0]); err != nil {
+		return false, err
+	}
+	if _, err := parseHM(parts[1]); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // paceBatch 批次间歇限速：批与批之间等待 batchIntervalMs（ctx 可取消）。

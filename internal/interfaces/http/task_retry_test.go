@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"dbdlp/internal/application/scan"
 	apptesting "dbdlp/internal/application/testing"
@@ -95,11 +96,24 @@ func TestRetryTaskEndpoint_部分失败可重试(t *testing.T) {
 		t.Fatalf("发起扫描未返回 taskId：%s", string(body))
 	}
 
-	res, body = doRequest(t, env.handler, http.MethodGet, "/api/v1/tasks/"+taskID, token, nil)
-	resp = decodeResp(t, body)
-	view, _ := resp.Data.(map[string]any)
+	// 发起任务为异步执行：轮询任务详情直到进入终态（partial）。
+	var view map[string]any
+	var lastBody []byte
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		res, lastBody = doRequest(t, env.handler, http.MethodGet, "/api/v1/tasks/"+taskID, token, nil)
+		resp = decodeResp(t, lastBody)
+		view, _ = resp.Data.(map[string]any)
+		if view["status"] == "partial" {
+			break
+		}
+		if view["status"] == "done" || view["status"] == "failed" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	if view["status"] != "partial" {
-		t.Fatalf("任务状态应为 partial，实际 %v（%s）", view["status"], string(body))
+		t.Fatalf("任务状态应为 partial，实际 %v（%s）", view["status"], string(lastBody))
 	}
 	summary, _ := view["summary"].(map[string]any)
 	if summary["failedCount"] != float64(1) {

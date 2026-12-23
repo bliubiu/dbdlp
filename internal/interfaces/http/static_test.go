@@ -218,10 +218,10 @@ func newEmbeddedEnv(t *testing.T, embedded fs.FS) *testEnv {
 // TestStaticEmbeddedFallback 校验磁盘目录缺失时回退内嵌资源：首页、资源、目录页与 SPA 回落。
 func TestStaticEmbeddedFallback(t *testing.T) {
 	embedded := fstest.MapFS{
-		"index.html":               &fstest.MapFile{Data: []byte("<html>内嵌首页</html>")},
-		"asset.txt":                &fstest.MapFile{Data: []byte("内嵌资源")},
-		"login/index.html":         &fstest.MapFile{Data: []byte("<html>内嵌登录页</html>")},
-		"_next/static/chunk.js":    &fstest.MapFile{Data: []byte("console.log(1)")},
+		"index.html":            &fstest.MapFile{Data: []byte("<html>内嵌首页</html>")},
+		"asset.txt":             &fstest.MapFile{Data: []byte("内嵌资源")},
+		"login/index.html":      &fstest.MapFile{Data: []byte("<html>内嵌登录页</html>")},
+		"_next/static/chunk.js": &fstest.MapFile{Data: []byte("console.log(1)")},
 	}
 	env := newEmbeddedEnv(t, embedded)
 

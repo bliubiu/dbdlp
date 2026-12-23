@@ -30,10 +30,15 @@ func (s *Service) datasourceConfig(ctx context.Context, dataSourceID string) (po
 	if err != nil {
 		return port.DataSourceConfig{}, fmt.Errorf("解密 DSN 失败：%w", err)
 	}
+	name := strings.TrimSpace(ds.DisplayName)
+	if name == "" {
+		name = ds.Name
+	}
 	return port.DataSourceConfig{
-		ID: ds.ID, Name: ds.Name, Dialect: ds.Dialect, Host: host, Port: ds.Port,
+		ID: ds.ID, Name: name, Dialect: ds.Dialect, Host: host, Port: ds.Port,
 		ServiceName: ds.ServiceName, Username: ds.Username, Password: pass, DSN: dsn,
 		MaxOpenConns: ds.ConnMaxOpen, MaxIdleConns: ds.ConnMaxIdle,
+		ConnTimeout:  time.Duration(ds.ConnTimeoutMs) * time.Millisecond,
 		QueryTimeout: time.Duration(ds.QueryTimeoutMs) * time.Millisecond,
 	}, nil
 }

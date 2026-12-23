@@ -17,6 +17,7 @@ type DataSourceConfig struct {
 	DSN          string // 可选完整连接串（内存瞬时）
 	MaxOpenConns int
 	MaxIdleConns int
+	ConnTimeout  time.Duration
 	QueryTimeout time.Duration
 }
 

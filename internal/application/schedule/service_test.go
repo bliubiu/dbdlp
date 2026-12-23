@@ -55,7 +55,7 @@ func TestParseCron(t *testing.T) {
 
 // recordingExecutor 记录触发的批量扫描。
 type recordingExecutor struct {
-	mu     sync.Mutex
+	mu      sync.Mutex
 	batches [][]string
 }
 
@@ -69,6 +69,56 @@ func (e *recordingExecutor) count() int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return len(e.batches)
+}
+
+// recordingScheduledExecutor 同时实现 RunBatch 与 RunScheduled，用于验证定时计划走低峰调度入口并带报告参数。
+type recordingScheduledExecutor struct {
+	mu       sync.Mutex
+	called   string
+	format   string
+	outDir   string
+	ids      []string
+	parallel int
+}
+
+func (e *recordingScheduledExecutor) RunScheduled(_ context.Context, ids []string, parallel int, format, outDir string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.called = "scheduled"
+	e.ids, e.parallel, e.format, e.outDir = ids, parallel, format, outDir
+}
+
+func (e *recordingScheduledExecutor) RunBatch(_ context.Context, ids []string, parallel int, format, outDir string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.called = "batch"
+	e.ids, e.parallel, e.format, e.outDir = ids, parallel, format, outDir
+}
+
+// TestSchedulerRunScheduledWithReportOutput 定时扫描：实现 RunScheduled 的执行器优先调用，并透传报告格式与目录。
+func TestSchedulerRunScheduledWithReportOutput(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.NewSQLiteStore(filepath.Join(t.TempDir(), "meta.db"))
+	if err != nil {
+		t.Fatalf("打开存储：%v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	past := time.Now().Add(-time.Minute).Format("2006-01-02 15:04:05")
+	if err := st.CreateSchedule(ctx, port.ScanSchedule{ID: "s-report", Name: "定时报告计划", DataSourceIDs: []string{"ds-9"},
+		Parallel: 2, CronExpr: "每 30 分钟", Enabled: true, NextRunAt: past}); err != nil {
+		t.Fatalf("预置计划：%v", err)
+	}
+	exec := &recordingScheduledExecutor{}
+	svc := NewService(st, exec, nil).WithReportOutput("html", "/tmp/dbdlp-reports")
+	svc.tick(ctx)
+	exec.mu.Lock()
+	defer exec.mu.Unlock()
+	if exec.called != "scheduled" {
+		t.Fatalf("应优先调用 RunScheduled，实际 %q", exec.called)
+	}
+	if exec.format != "html" || exec.outDir != "/tmp/dbdlp-reports" || len(exec.ids) != 1 || exec.ids[0] != "ds-9" || exec.parallel != 2 {
+		t.Fatalf("定时触发参数不符：%+v", exec)
+	}
 }
 
 // TestSchedulerTick 到期计划触发：next_run_at 到期 → 占位顺延并触发批量扫描；
@@ -122,4 +172,3 @@ func TestSchedulerTick(t *testing.T) {
 		t.Fatalf("顺延后不应重复触发，实际 %d", got)
 	}
 }
-

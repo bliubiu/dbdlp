@@ -99,8 +99,12 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := currentUser(r.Context()).Username
-	// 发起即自动导出 HTML 审计报告（report_artifact，generated_by=scan），无需再手动生成。
-	taskID, err := s.scanSvc.Run(r.Context(), dsID, "html", s.reportOutDir)
+	opts := scan.RunOptions{
+		SampleRows: req.SampleRows, BatchSize: req.BatchSize,
+		Concurrency: req.Concurrency, LowPeakWindow: strings.TrimSpace(req.LowPeakWindow),
+	}
+	// 发起即异步执行并自动导出 HTML 审计报告：立即返回 taskId，执行在后台继续。
+	taskID, err := s.scanSvc.Start(r.Context(), dsID, "html", s.reportOutDir, opts)
 	if err != nil {
 		s.audit(r.Context(), actor, actionTaskStart, "scan_task", dsID, "启动扫描任务失败", auditResultFailed, err.Error(), clientIP(r))
 		s.log(r.Context(), port.LevelERROR, "启动扫描任务失败",
@@ -110,8 +114,9 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail := "启动扫描任务 " + taskID
-	if req.SampleRows != 0 || req.BatchSize != 0 || req.Concurrency != 0 {
-		detail += "（请求携带的采样参数本次未生效，实际以配置文件为准）"
+	if req.SampleRows != 0 || req.BatchSize != 0 || req.Concurrency != 0 || opts.LowPeakWindow != "" {
+		detail += fmt.Sprintf("（采样行数=%d，批大小=%d，并发度=%d，低峰窗口=%s）",
+			req.SampleRows, req.BatchSize, req.Concurrency, opts.LowPeakWindow)
 	}
 	s.audit(r.Context(), actor, actionTaskStart, "scan_task", taskID, detail, auditResultOK, "", clientIP(r))
 	s.log(r.Context(), port.LevelINFO, "启动扫描任务",
@@ -184,7 +189,11 @@ func (s *Server) createBatchTasks(w http.ResponseWriter, r *http.Request, req *c
 		runnable = append(runnable, id)
 	}
 	// 受理项后台并发执行：任务创建与执行不阻塞本次响应；完成后自动导出 HTML 报告。
-	s.scanSvc.RunBatch(r.Context(), runnable, parallel, "html", s.reportOutDir)
+	opts := scan.RunOptions{
+		SampleRows: req.SampleRows, BatchSize: req.BatchSize,
+		Concurrency: req.Concurrency, LowPeakWindow: strings.TrimSpace(req.LowPeakWindow),
+	}
+	s.scanSvc.RunBatchWithOptions(r.Context(), runnable, parallel, "html", s.reportOutDir, opts)
 	s.audit(r.Context(), actor, actionTaskStart, "scan_task", "",
 		fmt.Sprintf("批量发起扫描任务：受理 %d 个数据源，跳过 %d 个，任务并发数 %d", len(runnable), len(skipped), parallel),
 		auditResultOK, "", clientIP(r))
@@ -255,20 +264,25 @@ func (s *Server) handlePauseTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	if t.Status != port.TaskStatusRunning {
-		s.audit(r.Context(), currentUser(r.Context()).Username, actionTaskPause, "scan_task", t.ID,
-			"暂停被拒绝：任务状态不是运行中", auditResultFailed, "", clientIP(r))
-		writeAPIError(w, errTaskConflict(fmt.Sprintf("任务当前状态为 %s，只有运行中的任务可以暂停", t.Status)))
+	actor := currentUser(r.Context()).Username
+	if s.scanSvc == nil {
+		writeAPIError(w, errInternal("扫描服务未初始化"))
 		return
 	}
-	if uerr := s.store.UpdateTaskState(r.Context(), t.ID, port.TaskStatusPaused, ""); uerr != nil {
-		writeAPIError(w, errInternal("更新任务状态失败"))
+	if err := s.scanSvc.PauseTask(r.Context(), t.ID); err != nil {
+		s.audit(r.Context(), actor, actionTaskPause, "scan_task", t.ID,
+			"暂停任务失败", auditResultFailed, err.Error(), clientIP(r))
+		if errors.Is(err, scan.ErrTaskNotRetryable) {
+			writeAPIError(w, errTaskConflict(err.Error()))
+			return
+		}
+		writeAPIError(w, errInternal("暂停任务失败："+err.Error()))
 		return
 	}
-	s.audit(r.Context(), currentUser(r.Context()).Username, actionTaskPause, "scan_task", t.ID,
-		"暂停扫描任务", auditResultOK, "", clientIP(r))
+	s.audit(r.Context(), actor, actionTaskPause, "scan_task", t.ID,
+		"暂停扫描任务并保留断点", auditResultOK, "", clientIP(r))
 	writeDataMessage(w, map[string]any{"status": string(port.TaskStatusPaused)},
-		"任务已置为暂停状态；当前扫描执行体未提供中断钩子，暂停标记将在本次扫描自然结束时被最终状态覆盖")
+		"任务已暂停，已完成的表与断点已保留，可在任务详情页继续扫描")
 }
 
 // handleResumeTask 恢复任务：暂停或失败的任务可恢复。
@@ -284,14 +298,25 @@ func (s *Server) handleResumeTask(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errTaskConflict(fmt.Sprintf("任务当前状态为 %s，只有暂停或失败的任务可以恢复", t.Status)))
 		return
 	}
-	if uerr := s.store.UpdateTaskState(r.Context(), t.ID, port.TaskStatusRunning, ""); uerr != nil {
-		writeAPIError(w, errInternal("更新任务状态失败"))
+	actor := currentUser(r.Context()).Username
+	if s.scanSvc == nil {
+		writeAPIError(w, errInternal("扫描服务未初始化"))
 		return
 	}
-	s.audit(r.Context(), currentUser(r.Context()).Username, actionTaskResume, "scan_task", t.ID,
-		"恢复扫描任务", auditResultOK, "", clientIP(r))
+	if err := s.scanSvc.StartResume(r.Context(), t.ID, "html", s.reportOutDir); err != nil {
+		s.audit(r.Context(), actor, actionTaskResume, "scan_task", t.ID,
+			"恢复任务失败", auditResultFailed, err.Error(), clientIP(r))
+		if errors.Is(err, scan.ErrTaskNotRetryable) {
+			writeAPIError(w, errTaskConflict(err.Error()))
+			return
+		}
+		writeAPIError(w, errInternal("恢复任务失败："+err.Error()))
+		return
+	}
+	s.audit(r.Context(), actor, actionTaskResume, "scan_task", t.ID,
+		"恢复扫描任务并从断点续扫", auditResultOK, "", clientIP(r))
 	writeDataMessage(w, map[string]any{"status": string(port.TaskStatusRunning)},
-		"任务已置为运行中状态；当前扫描执行体未提供断点续扫钩子，实际重扫需重新发起扫描任务")
+		"任务已恢复执行，正在从断点继续扫描未完成的表")
 }
 
 // handleRetryTask 重试失败对象：仅重扫失败表，已成功的表不重复扫描、不重复入库。

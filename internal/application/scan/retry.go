@@ -86,8 +86,15 @@ func (s *Service) retryFailedTablesImpl(ctx context.Context, taskID string, tabl
 }
 
 // rescanTables 重扫指定的若干张表并落库台账、更新断点与任务状态。
+// 支持「模式/*」模式级失败键：重新列举该模式字段并扫描其全部表。
 func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []string, reportFormat, outDir string) (RetryResult, error) {
 	res := RetryResult{TaskID: task.ID, Retried: len(keys)}
+	ds, err := s.store.GetDataSource(ctx, task.DataSourceID)
+	if err != nil {
+		return res, fmt.Errorf("读取数据源失败：%w", err)
+	}
+	scope := port.ScanScope{IncludeSchemas: ds.IncludeSchemas, ExcludeTables: ds.ExcludeTables, ExcludeColumns: ds.ExcludeColumns}
+	opts := s.optionsFromTask(task)
 	env, err := s.newScanEnv(ctx, task)
 	if err != nil {
 		return res, err
@@ -95,18 +102,27 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 	defer env.Close()
 	cfg, rules, version := env.cfg, env.rules, env.ver
 	driver, conn, det := env.driver, env.conn, env.det
+	saveCtx := context.WithoutCancel(ctx)
 
 	s.log(ctx, port.LevelINFO, "开始重扫表",
 		port.Field{Key: "任务", Value: task.ID},
 		port.Field{Key: "表数", Value: fmt.Sprintf("%d", len(keys))})
 
-	// 按模式分组重扫，避免同一模式重复列举字段。
+	// 按模式分组；识别模式级通配键「模式/*」。
 	bySchema := map[string][]string{}
+	wildcard := map[string]bool{}
 	var schemaOrder []string
 	for _, k := range keys {
-		schemaName, _ := splitTableKey(k)
+		schemaName, tableName := splitTableKey(k)
 		if _, ok := bySchema[schemaName]; !ok {
 			schemaOrder = append(schemaOrder, schemaName)
+		}
+		if tableName == "*" {
+			wildcard[schemaName] = true
+			if len(bySchema[schemaName]) == 0 {
+				bySchema[schemaName] = append(bySchema[schemaName], k)
+			}
+			continue
 		}
 		bySchema[schemaName] = append(bySchema[schemaName], k)
 	}
@@ -119,7 +135,7 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 		cols, cerr := driver.ListColumns(ctx, conn, schemaName)
 		if cerr != nil {
 			for _, k := range bySchema[schemaName] {
-				s.markCheckpoint(ctx, task.ID, k, checkpointStateFailed, fmt.Sprintf("列举字段失败：%v", cerr))
+				s.markCheckpoint(saveCtx, task.ID, k, checkpointStateFailed, fmt.Sprintf("列举字段失败：%v", cerr))
 				s.log(ctx, port.LevelWARN, "重扫时列举字段失败",
 					port.Field{Key: "任务", Value: task.ID},
 					port.Field{Key: "表", Value: k},
@@ -127,36 +143,59 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 			}
 			continue
 		}
-		for _, k := range bySchema[schemaName] {
+		// 模式级重试：清除通配失败断点，并按字段清单展开全部目标表。
+		scanKeys := bySchema[schemaName]
+		if wildcard[schemaName] {
+			s.markCheckpoint(saveCtx, task.ID, schemaFailedKey(schemaName), checkpointStateDone, "")
+			byTable, order := groupColumns(cols, scope)
+			scanKeys = append([]string{}, order...)
+			// 字段清单中已不存在的显式失败表仍需标记失败。
+			for _, k := range bySchema[schemaName] {
+				if _, tn := splitTableKey(k); tn == "*" {
+					continue
+				}
+				if _, ok := byTable[k]; !ok {
+					scanKeys = append(scanKeys, k)
+				}
+			}
+		}
+		for _, k := range scanKeys {
 			_, tableName := splitTableKey(k)
 			tableCols := filterColumnsByTable(cols, tableName)
 			if len(tableCols) == 0 {
-				s.markCheckpoint(ctx, task.ID, k, checkpointStateFailed, "目标库中已不存在该表")
+				s.markCheckpoint(saveCtx, task.ID, k, checkpointStateFailed, "目标库中已不存在该表")
 				s.log(ctx, port.LevelWARN, "重扫目标表已不存在",
 					port.Field{Key: "任务", Value: task.ID},
 					port.Field{Key: "表", Value: k})
 				continue
 			}
-			tbl, scannedCols, tableFindings, reason := s.scanTable(ctx, driver, conn, det, task.ID, cfg.ID, tableCols)
+			tbl, scannedCols, tableFindings, reason := s.scanTable(ctx, driver, conn, det, task.ID, cfg.ID, tableCols, opts)
 			metaTables = append(metaTables, tbl)
 			metaCols = append(metaCols, scannedCols...)
 			metaSchemas[tbl.SchemaName] = port.Schema{Name: tbl.SchemaName}
 			if reason != "" {
 				// 重扫仍失败：断点保持 failed 并刷新原因，等待下一轮重试或人工介入。
-				s.markCheckpoint(ctx, task.ID, k, checkpointStateFailed, reason)
+				s.markCheckpoint(saveCtx, task.ID, k, checkpointStateFailed, reason)
 				s.log(ctx, port.LevelWARN, "重扫后该表仍失败",
 					port.Field{Key: "任务", Value: task.ID},
 					port.Field{Key: "表", Value: k},
 					port.Field{Key: "原因", Value: reason})
 				continue
 			}
-			s.markCheckpoint(ctx, task.ID, k, checkpointStateDone, "")
+			// 先写台账，成功后再标 done。
 			if len(tableFindings) > 0 {
-				if err := s.store.SaveFindings(ctx, tableFindings); err != nil {
-					return res, fmt.Errorf("保存重扫台账失败：%w", err)
+				if err := s.store.SaveFindings(saveCtx, tableFindings); err != nil {
+					reason = fmt.Sprintf("台账写入失败：%v", err)
+					s.markCheckpoint(saveCtx, task.ID, k, checkpointStateFailed, reason)
+					s.log(saveCtx, port.LevelERROR, "重扫台账写入失败",
+						port.Field{Key: "任务", Value: task.ID},
+						port.Field{Key: "表", Value: k},
+						port.Field{Key: "原因", Value: err.Error()})
+					continue
 				}
 				findings = append(findings, tableFindings...)
 			}
+			s.markCheckpoint(saveCtx, task.ID, k, checkpointStateDone, "")
 		}
 	}
 	res.NewFindings = len(findings)
@@ -166,8 +205,8 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 		for _, sc := range metaSchemas {
 			schemas = append(schemas, sc)
 		}
-		if err := s.store.SaveMetadata(ctx, task.ID, schemas, metaTables, metaCols); err != nil {
-			s.log(ctx, port.LevelWARN, "重扫元数据补齐失败",
+		if err := s.store.SaveMetadata(saveCtx, task.ID, schemas, metaTables, metaCols); err != nil {
+			s.log(saveCtx, port.LevelWARN, "重扫元数据补齐失败",
 				port.Field{Key: "任务", Value: task.ID},
 				port.Field{Key: "原因", Value: err.Error()})
 		}
@@ -203,9 +242,8 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 		port.Field{Key: "剩余失败表", Value: fmt.Sprintf("%d", remaining)})
 
 	if reportFormat != "" && outDir != "" {
-		page, ferr := s.store.ListFindings(ctx, port.FindingFilter{TaskID: task.ID, Page: 1, Limit: 1000})
-		if ferr == nil {
-			if err := s.exportReport(ctx, task.ID, cfg.ID, version, page.Items, rules, reportFormat, outDir); err != nil {
+		if allFindings, ferr := s.loadAllFindings(ctx, task.ID); ferr == nil {
+			if err := s.exportReport(ctx, task.ID, cfg.ID, version, allFindings, rules, reportFormat, outDir); err != nil {
 				return res, err
 			}
 		}

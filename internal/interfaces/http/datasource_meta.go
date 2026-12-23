@@ -120,27 +120,6 @@ func (s *Server) checkNameFree(r *http.Request, name string) error {
 	return nil
 }
 
-// applyDisplayNameRemarkEnabled 补写实例名称、备注与启用状态（不改动凭据字段）。
-func (s *Server) applyDisplayNameRemarkEnabled(ctx context.Context, id, displayName, remark string, enabled *bool) error {
-	if displayName == "" && remark == "" && enabled == nil {
-		return nil
-	}
-	ds, err := s.store.GetDataSource(ctx, id)
-	if err != nil {
-		return err
-	}
-	if displayName != "" {
-		ds.DisplayName = displayName
-	}
-	if remark != "" {
-		ds.Remark = remark
-	}
-	if enabled != nil {
-		ds.Enabled = *enabled
-	}
-	return s.store.UpdateDataSource(ctx, ds)
-}
-
 // generateInstanceName 自动生成唯一实例标识（ds- + 8 位随机十六进制），查重防碰撞。
 func (s *Server) generateInstanceName(ctx context.Context) (string, error) {
 	for range 5 {

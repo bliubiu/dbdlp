@@ -32,8 +32,12 @@ func outPath(outDir, taskID string, ext string) (string, error) {
 	if err := os.MkdirAll(outDir, 0o700); err != nil {
 		return "", fmt.Errorf("创建输出目录失败：%w", err)
 	}
-	name := fmt.Sprintf("dbdlp_report_%s.%s", taskID, ext)
-	return filepath.Join(outDir, name), nil
+	path := filepath.Join(outDir, fmt.Sprintf("dbdlp_report_%s.%s", taskID, ext))
+	if _, err := os.Stat(path); err == nil {
+		// 同一任务重复导出不覆盖历史报告，追加纳秒后缀避免产物丢失。
+		path = filepath.Join(outDir, fmt.Sprintf("dbdlp_report_%s_%d.%s", taskID, time.Now().UnixNano(), ext))
+	}
+	return path, nil
 }
 
 // ===== JSON =====

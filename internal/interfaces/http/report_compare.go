@@ -41,14 +41,14 @@ type compareItemView struct {
 
 // compareResultView 基线对比结果视图。
 type compareResultView struct {
-	BaseTaskID   string            `json:"baseTaskId"`
-	TargetTaskID string            `json:"targetTaskId"`
-	BaseVersion  string            `json:"baseVersion"`
-	TargetVersion string           `json:"targetVersion"`
-	Added        []compareItemView `json:"added"`
-	Escalated    []compareItemView `json:"escalated"`
-	Resolved     []compareItemView `json:"resolved"`
-	Summary      struct {
+	BaseTaskID    string            `json:"baseTaskId"`
+	TargetTaskID  string            `json:"targetTaskId"`
+	BaseVersion   string            `json:"baseVersion"`
+	TargetVersion string            `json:"targetVersion"`
+	Added         []compareItemView `json:"added"`
+	Escalated     []compareItemView `json:"escalated"`
+	Resolved      []compareItemView `json:"resolved"`
+	Summary       struct {
 		Added     int `json:"added"`
 		Escalated int `json:"escalated"`
 		Resolved  int `json:"resolved"`
@@ -72,12 +72,16 @@ func (s *Server) listAllFindings(ctx context.Context, taskID string) ([]port.Col
 
 // toCompareItem 台账精简视图。
 func toCompareItem(f port.ColumnFinding, prevRisk string) compareItemView {
+	types := f.SensitiveTypes
+	if types == nil {
+		types = []string{}
+	}
 	return compareItemView{
 		DataSourceID:   f.DataSourceID,
 		SchemaName:     f.SchemaName,
 		TableName:      f.TableName,
 		ColumnName:     f.ColumnName,
-		SensitiveTypes: f.SensitiveTypes,
+		SensitiveTypes: types,
 		HitRatio:       f.HitRatio,
 		RiskLevel:      f.RiskLevel,
 		PrevRiskLevel:  prevRisk,
@@ -132,7 +136,9 @@ func (s *Server) handleCompareReports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := compareResultView{BaseTaskID: baseID, TargetTaskID: targetID,
-		BaseVersion: baseTask.RuleVersion, TargetVersion: targetTask.RuleVersion}
+		BaseVersion: baseTask.RuleVersion, TargetVersion: targetTask.RuleVersion,
+		// 三清单必须初始化为空切片，避免无差异时序列化成 null 导致前端读取长度抛异常
+		Added: []compareItemView{}, Escalated: []compareItemView{}, Resolved: []compareItemView{}}
 	// 新增：target 有、base 无
 	for _, f := range targetFindings {
 		if _, ok := baseIdx[findingKey(f)]; !ok {

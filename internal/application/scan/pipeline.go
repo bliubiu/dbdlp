@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"dbdlp/internal/application"
 	"dbdlp/internal/domain/aggregator"
@@ -23,79 +24,183 @@ type scanOutcome struct {
 	Scanned  int                   // 整表扫描成功的表数
 }
 
-// scanTables 逐模式逐表扫描。
+// tableScanResult 单表扫描结果（并发执行时按表顺序槽位回填，避免结果乱序）。
+type tableScanResult struct {
+	key      string
+	tbl      port.TableMeta
+	cols     []port.ColumnMeta
+	findings []port.ColumnFinding
+	reason   string
+	canceled bool
+	hasTable bool
+}
+
+// schemaFailedKey 模式级失败断点键：无法列举字段时记录「模式/*」，重试时重新列举整个模式。
+func schemaFailedKey(schemaName string) string { return schemaName + "/*" }
+
+// scanTables 逐模式逐表扫描（表级可按 opts.concurrency 并发）。
 //
 // doneSet 非空时跳过其中已完成的表（续扫场景）：已完成的表其台账已按表增量落库，
 // 不得重复扫描、重复入库。
 //
 // 断点写入策略：扫描前落 pending（进程中断后可续扫识别出未完成的表），
-// 扫描成功后置 done，失败则置 failed 并记录原因（可单独重试）。
+// 台账写入成功后才置 done，失败则置 failed 并记录原因（可单独重试）。
+// 暂停/取消时保留 pending，不把未完成的表误标为失败。
 //
-// 台账写入策略：按表增量落库。原因是台账一旦在任务末尾统一提交，
-// 进程中途退出时已完成表的台账会一并丢失；按表提交可保证「已提交即已落库」，
-// 续扫时不会重复入库。
+// 台账写入策略：按表增量落库；先 SaveFindings 成功再标 done，保证「done 即已落账」。
 func (s *Service) scanTables(ctx context.Context, driver port.Driver, conn port.ReadOnlyConn,
-	det port.Detector, taskID, dataSourceID string, kept []port.Schema, scope port.ScanScope, doneSet map[string]bool) scanOutcome {
+	det port.Detector, taskID, dataSourceID string, kept []port.Schema, scope port.ScanScope,
+	doneSet map[string]bool, opts scanOptions) scanOutcome {
 	var out scanOutcome
+	saveCtx := context.WithoutCancel(ctx)
+	workers := opts.concurrency
+	if workers <= 0 {
+		workers = 1
+	}
+	// 记录历史模式级失败（「模式/*」），仅在重新列举成功时清除对应断点。
+	schemaFailed := map[string]bool{}
+	if cps, err := s.store.ListCheckpoints(saveCtx, taskID); err == nil {
+		for _, cp := range cps {
+			if cp.State == checkpointStateFailed && strings.HasSuffix(cp.TableMetaID, "/*") {
+				schemaFailed[strings.TrimSuffix(cp.TableMetaID, "/*")] = true
+			}
+		}
+	}
 	for _, sc := range kept {
+		if ctx.Err() != nil {
+			break
+		}
 		cols, err := driver.ListColumns(ctx, conn, sc.Name)
 		if err != nil {
-			// 模式级失败：无法列举字段，跳过该模式（不阻断其余模式）。
-			s.log(ctx, port.LevelWARN, "列举字段失败，已跳过该模式",
+			if ctx.Err() != nil {
+				break
+			}
+			// 模式级失败：记录 failed 断点并可参与重试，避免整体任务误报成功。
+			key := schemaFailedKey(sc.Name)
+			reason := fmt.Sprintf("列举字段失败：%v", err)
+			s.markCheckpoint(saveCtx, taskID, key, checkpointStateFailed, reason)
+			out.Failed = append(out.Failed, port.ScanCheckpoint{
+				TaskID: taskID, TableMetaID: key, ColumnName: "",
+				State: checkpointStateFailed, ErrorMessage: reason,
+			})
+			s.log(ctx, port.LevelWARN, "列举字段失败，已记录失败断点",
 				port.Field{Key: "任务", Value: taskID},
 				port.Field{Key: "模式", Value: sc.Name},
 				port.Field{Key: "原因", Value: err.Error()})
 			continue
 		}
+		// 列举成功：若上次存在模式级失败断点则清除为 done。
+		if schemaFailed[sc.Name] {
+			s.markCheckpoint(saveCtx, taskID, schemaFailedKey(sc.Name), checkpointStateDone, "")
+			schemaFailed[sc.Name] = false
+		}
+
 		byTable, order := groupColumns(cols, scope)
 		var schemaTables []port.TableMeta
 		var schemaCols []port.ColumnMeta
+
+		// 已完成表直接补齐元数据；待扫表进入并发队列。
+		var pending []string
 		for _, tkey := range order {
 			if _, done := doneSet[tkey]; done {
-				// 已完成的表不重扫，仅补齐元数据（已存在的元数据行不会被覆盖）。
 				schemaName, tableName := splitTableKey(tkey)
-				schemaTables = append(schemaTables, port.TableMeta{SchemaName: schemaName, TableName: tableName})
+				tblMeta := port.TableMeta{SchemaName: schemaName, TableName: tableName}
+				schemaTables = append(schemaTables, tblMeta)
 				schemaCols = append(schemaCols, byTable[tkey]...)
-				out.Tables = append(out.Tables, port.TableMeta{SchemaName: schemaName, TableName: tableName})
+				out.Tables = append(out.Tables, tblMeta)
 				out.Columns = append(out.Columns, byTable[tkey]...)
 				out.Scanned++
 				continue
 			}
-			// 先落 pending 断点：进程中断时该表可被续扫识别出来。
-			s.markCheckpoint(ctx, taskID, tkey, checkpointStatePending, "")
-			tbl, tableCols, findings, reason := s.scanTable(ctx, driver, conn, det, taskID, dataSourceID, byTable[tkey])
-			out.Tables = append(out.Tables, tbl)
-			out.Columns = append(out.Columns, tableCols...)
-			schemaTables = append(schemaTables, tbl)
-			schemaCols = append(schemaCols, tableCols...)
-			if reason != "" {
-				out.Failed = append(out.Failed, port.ScanCheckpoint{
-					TaskID: taskID, TableMetaID: tkey, ColumnName: "",
-					State: checkpointStateFailed, ErrorMessage: reason,
-				})
-				s.markCheckpoint(ctx, taskID, tkey, checkpointStateFailed, reason)
-				s.log(ctx, port.LevelWARN, "表扫描失败，已跳过并留存断点",
-					port.Field{Key: "任务", Value: taskID},
-					port.Field{Key: "表", Value: tkey},
-					port.Field{Key: "原因", Value: reason})
+			pending = append(pending, tkey)
+		}
+
+		results := make([]tableScanResult, len(pending))
+		work := make(chan int)
+		var wg sync.WaitGroup
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for idx := range work {
+					tkey := pending[idx]
+					res := tableScanResult{key: tkey}
+					if ctx.Err() != nil {
+						res.canceled = true
+						results[idx] = res
+						continue
+					}
+					// 先落 pending 断点：进程中断时该表可被续扫识别出来。
+					s.markCheckpoint(saveCtx, taskID, tkey, checkpointStatePending, "")
+					tbl, tableCols, findings, reason := s.scanTable(ctx, driver, conn, det, taskID, dataSourceID, byTable[tkey], opts)
+					res.tbl, res.cols, res.hasTable = tbl, tableCols, tbl.TableName != ""
+					if ctx.Err() != nil {
+						// 暂停/超时：保留 pending，不记失败，待续扫或重试。
+						res.canceled = true
+						results[idx] = res
+						continue
+					}
+					if reason != "" {
+						res.reason = reason
+						s.markCheckpoint(saveCtx, taskID, tkey, checkpointStateFailed, reason)
+						results[idx] = res
+						continue
+					}
+					// 先写台账，写入成功后才标 done，避免「标 done 但台账丢失」。
+					if len(findings) > 0 {
+						if err := s.store.SaveFindings(saveCtx, findings); err != nil {
+							reason = fmt.Sprintf("台账写入失败：%v", err)
+							res.reason = reason
+							s.markCheckpoint(saveCtx, taskID, tkey, checkpointStateFailed, reason)
+							s.log(saveCtx, port.LevelERROR, "台账写入失败",
+								port.Field{Key: "任务", Value: taskID},
+								port.Field{Key: "表", Value: tkey},
+								port.Field{Key: "原因", Value: err.Error()})
+							results[idx] = res
+							continue
+						}
+					}
+					s.markCheckpoint(saveCtx, taskID, tkey, checkpointStateDone, "")
+					res.findings = findings
+					results[idx] = res
+				}
+			}()
+		}
+		for i := range pending {
+			work <- i
+		}
+		close(work)
+		wg.Wait()
+
+		for _, r := range results {
+			if r.hasTable {
+				out.Tables = append(out.Tables, r.tbl)
+				out.Columns = append(out.Columns, r.cols...)
+				schemaTables = append(schemaTables, r.tbl)
+				schemaCols = append(schemaCols, r.cols...)
+			}
+			if r.canceled {
 				continue
 			}
-			s.markCheckpoint(ctx, taskID, tkey, checkpointStateDone, "")
-			out.Scanned++
-			if len(findings) > 0 {
-				if err := s.store.SaveFindings(ctx, findings); err != nil {
-					s.log(ctx, port.LevelERROR, "台账写入失败",
-						port.Field{Key: "任务", Value: taskID},
-						port.Field{Key: "表", Value: tkey},
-						port.Field{Key: "原因", Value: err.Error()})
-				}
+			if r.reason != "" {
+				out.Failed = append(out.Failed, port.ScanCheckpoint{
+					TaskID: taskID, TableMetaID: r.key, ColumnName: "",
+					State: checkpointStateFailed, ErrorMessage: r.reason,
+				})
+				s.log(saveCtx, port.LevelWARN, "表扫描失败，已跳过并留存断点",
+					port.Field{Key: "任务", Value: taskID},
+					port.Field{Key: "表", Value: r.key},
+					port.Field{Key: "原因", Value: r.reason})
+				continue
 			}
-			out.Findings = append(out.Findings, findings...)
+			out.Scanned++
+			out.Findings = append(out.Findings, r.findings...)
 		}
+
 		// 模式级元数据落库（幂等）：进程中断后续扫可据此补齐缺失的元数据。
 		if len(schemaTables) > 0 {
-			if err := s.store.SaveMetadata(ctx, taskID, []port.Schema{sc}, schemaTables, schemaCols); err != nil {
-				s.log(ctx, port.LevelWARN, "元数据保存失败",
+			if err := s.store.SaveMetadata(saveCtx, taskID, []port.Schema{sc}, schemaTables, schemaCols); err != nil {
+				s.log(saveCtx, port.LevelWARN, "元数据保存失败",
 					port.Field{Key: "任务", Value: taskID},
 					port.Field{Key: "模式", Value: sc.Name},
 					port.Field{Key: "原因", Value: err.Error()})
@@ -110,11 +215,14 @@ func (s *Service) scanTables(ctx context.Context, driver port.Driver, conn port.
 // 失败时丢弃该表已采集到的部分结果——台账只收录整表扫描成功的字段，
 // 避免重试／续扫后与既有台账产生重复行（docs/07 EP-18「台账无重复行」）。
 func (s *Service) scanTable(ctx context.Context, driver port.Driver, conn port.ReadOnlyConn,
-	det port.Detector, taskID, dataSourceID string, cols []port.ColumnMeta) (port.TableMeta, []port.ColumnMeta, []port.ColumnFinding, string) {
+	det port.Detector, taskID, dataSourceID string, cols []port.ColumnMeta, opts scanOptions) (port.TableMeta, []port.ColumnMeta, []port.ColumnFinding, string) {
 	schemaName, tableName := cols[0].SchemaName, cols[0].TableName
 	tbl := port.TableMeta{SchemaName: schemaName, TableName: tableName}
 	stats, serr := driver.TableStats(ctx, conn, schemaName, tableName)
 	if serr != nil {
+		if ctx.Err() != nil {
+			return tbl, cols, nil, ""
+		}
 		return tbl, cols, nil, fmt.Sprintf("统计表失败：%v", serr)
 	}
 	tbl.EstRows = stats.EstRows
@@ -123,8 +231,14 @@ func (s *Service) scanTable(ctx context.Context, driver port.Driver, conn port.R
 	tbl.IsHuge = stats.IsHuge
 	var findings []port.ColumnFinding
 	for _, c := range cols {
-		total, hits, derr := s.sampleAndDetect(ctx, driver, conn, c, stats.PrimaryKey, det)
+		if ctx.Err() != nil {
+			return tbl, cols, nil, ""
+		}
+		total, hits, derr := s.sampleAndDetect(ctx, driver, conn, c, stats.PrimaryKey, det, opts)
 		if derr != nil {
+			if ctx.Err() != nil {
+				return tbl, cols, nil, ""
+			}
 			return tbl, cols, nil, fmt.Sprintf("采样识别失败（%s.%s）：%v", c.TableName, c.ColumnName, derr)
 		}
 		if total == 0 || len(hits) == 0 {
