@@ -194,6 +194,7 @@ func (s *Service) rescanTables(ctx context.Context, task port.ScanTask, keys []s
 	if err := s.store.UpdateTaskStatus(ctx, task.ID, status, summary); err != nil {
 		return res, fmt.Errorf("更新任务状态失败：%w", err)
 	}
+	s.notifyTaskFinished(ctx, task.ID, task.DataSourceID, s.dataSourceNameOf(ctx, task.DataSourceID), status, summary, task.RuleVersion)
 	s.log(ctx, port.LevelINFO, "重扫完成",
 		port.Field{Key: "任务", Value: task.ID},
 		port.Field{Key: "状态", Value: string(status)},

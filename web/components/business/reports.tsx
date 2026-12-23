@@ -25,7 +25,7 @@ import {
   Plus,
   TriangleExclamationPoint,
 } from 'lucide-react';
-import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
+import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,8 +37,9 @@ import {
   Checkbox,
 } from '@/components/ui/overlays';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow, NumericCell } from '@/components/ui/table';
+import { compareReports } from '@/services/system';
 import { formatBytes, formatDateTime, TASK_STATUS_LABEL } from '@/lib/format';
-import type { ReportArtifact, ReportFormat, ScanTask, TaskStatus } from '@/types/api';
+import type { ReportArtifact, ReportCompareItem, ReportCompareResult, ReportFormat, ScanTask, TaskStatus } from '@/types/api';
 
 /* ------------------------------------------------------- *ReportFormatBadge */
 
@@ -314,5 +315,173 @@ export function ReportMaskingHint() {
       <Lock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
       报告样例均为掩码值，不含完整明文；生成与下载动作均记录审计日志。
     </p>
+  );
+}
+
+/* ------------------------------------------------------------ *ReportCompareCard */
+
+/** 基线对比（资产漂移）卡片：选两个终态任务 diff 台账 */
+export function ReportCompareCard({ tasks }: { tasks: ScanTask[] }) {
+  const [baseTaskId, setBaseTaskId] = React.useState('');
+  const [targetTaskId, setTargetTaskId] = React.useState('');
+  const [result, setResult] = React.useState<ReportCompareResult | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const terminalTasks = React.useMemo(
+    () => tasks.filter((t) => ['done', 'failed', 'partial'].includes(t.status)),
+    [tasks],
+  );
+
+  const handleCompare = async () => {
+    if (!baseTaskId || !targetTaskId) {
+      setError('请先选择基线任务与目标任务');
+      return;
+    }
+    if (baseTaskId === targetTaskId) {
+      setError('基线任务与目标任务不能相同');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      setResult(await compareReports(baseTaskId, targetTaskId));
+    } catch {
+      setError('基线对比失败，请确认两个任务均为终态后重试');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderRows = (items: ReportCompareItem[], showPrev: boolean) => (
+    <tbody>
+      {items.length === 0 ? (
+        <tr>
+          <td colSpan={showPrev ? 6 : 5} className="px-[var(--table-cell-px)] py-[var(--space-2)] text-center text-[var(--text-xs)] text-[var(--muted)]">
+            无
+          </td>
+        </tr>
+      ) : (
+        items.map((item, idx) => (
+          <tr key={idx} className="border-t border-[var(--border-soft)]">
+            <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.schemaName}</td>
+            <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.tableName}</td>
+            <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.columnName}</td>
+            <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">
+              {(item.sensitiveTypes ?? []).join('、')}
+            </td>
+            {showPrev ? (
+              <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">
+                {item.prevRiskLevel || '—'} → {item.riskLevel}
+              </td>
+            ) : (
+              <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)]">{item.riskLevel}</td>
+            )}
+            <td className="px-[var(--table-cell-px)] py-[var(--table-cell-py)] text-right">
+              {(item.hitRatio * 100).toFixed(1)}%
+            </td>
+          </tr>
+        ))
+      )}
+    </tbody>
+  );
+
+  const headCells = (showPrev: boolean) => (
+    <>
+      <TableHead>模式</TableHead>
+      <TableHead>表</TableHead>
+      <TableHead>字段</TableHead>
+      <TableHead>敏感类型</TableHead>
+      <TableHead>风险等级</TableHead>
+      <TableHead className="text-right">命中率</TableHead>
+    </>
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-[var(--space-2)]">
+          <ClipboardList size={16} aria-hidden="true" />
+          基线对比（资产漂移）
+        </CardTitle>
+        <CardDescription>
+          对比两次终态任务的字段台账：新增敏感列、风险升级与已整改（不再命中）清单
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-[var(--space-3)] p-[var(--card-padding)]">
+        <div className="flex flex-wrap items-end gap-[var(--space-3)]">
+          <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            基线任务
+            <select
+              aria-label="基线任务"
+              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]"
+              value={baseTaskId}
+              onChange={(e) => setBaseTaskId(e.target.value)}
+            >
+              <option value="">选择任务</option>
+              {terminalTasks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.dataSourceName ?? t.dataSourceId} · {t.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--muted)]">
+            目标任务
+            <select
+              aria-label="目标任务"
+              className="min-w-[220px] rounded-[var(--radius-md)] border border-[var(--border-soft)] bg-[var(--surface)] px-[var(--space-2)] py-[var(--space-1)] text-[var(--text-sm)] text-[var(--fg)]"
+              value={targetTaskId}
+              onChange={(e) => setTargetTaskId(e.target.value)}
+            >
+              <option value="">选择任务</option>
+              {terminalTasks.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.dataSourceName ?? t.dataSourceId} · {t.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button size="sm" loading={loading} onClick={() => void handleCompare()}>
+            开始对比
+          </Button>
+        </div>
+        {error ? (
+          <Alert tone="danger" title="对比失败">
+            {error}
+          </Alert>
+        ) : null}
+        {result ? (
+          <div className="flex flex-col gap-[var(--space-3)]">
+            <div className="flex flex-wrap items-center gap-[var(--space-2)] text-[var(--text-xs)] text-[var(--muted)]">
+              <Badge tone="accent">基线 {result.baseVersion || result.baseTaskId}</Badge>
+              <Badge tone="accent">目标 {result.targetVersion || result.targetTaskId}</Badge>
+              <Badge tone="danger">新增 {result.summary.added}</Badge>
+              <Badge tone="warning">升级 {result.summary.escalated}</Badge>
+              <Badge tone="success">已整改 {result.summary.resolved}</Badge>
+            </div>
+            {(
+              [
+                { key: 'added', title: '新增敏感列', items: result.added, showPrev: false, tone: 'danger' },
+                { key: 'escalated', title: '风险升级', items: result.escalated, showPrev: true, tone: 'warning' },
+                { key: 'resolved', title: '已整改（不再命中）', items: result.resolved, showPrev: false, tone: 'success' },
+              ] as const
+            ).map((section) => (
+              <div key={section.key} className="flex flex-col gap-[var(--space-1)]">
+                <span className="text-[var(--text-xs)] font-[var(--weight-emphasize)] text-[var(--fg-2)]">
+                  {section.title}（{section.items.length}）
+                </span>
+                <Table>
+                  <TableHeader>
+                    <TableRow>{headCells(section.showPrev)}</TableRow>
+                  </TableHeader>
+                  {renderRows(section.items, section.showPrev)}
+                </Table>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

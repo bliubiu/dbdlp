@@ -21,6 +21,7 @@ type Config struct {
 	Engine  EngineConfig  `toml:"engine"`
 	Report  ReportConfig  `toml:"report"`
 	Web     WebConfig     `toml:"web"`
+	Notify  NotifyConfig  `toml:"notify"`
 
 	ConfigDir string // 配置目录（密钥/规则基准路径）
 }
@@ -79,6 +80,13 @@ type WebConfig struct {
 	SessionTTLMin int    `toml:"session_ttl_min"`
 	StaticDir     string `toml:"static_dir"`
 }
+type NotifyConfig struct {
+	Enabled               bool   `toml:"enabled"`
+	WebhookURL            string `toml:"webhook_url"`
+	TimeoutMs             int    `toml:"timeout_ms"`
+	HighFindingsThreshold int    `toml:"high_findings_threshold"`
+	FailedTablesThreshold int    `toml:"failed_tables_threshold"`
+}
 
 func defaults() Config {
 	return Config{
@@ -90,6 +98,7 @@ func defaults() Config {
 		Engine:  EngineConfig{RulesFile: "configs/rules.yaml", DefaultThreshold: 0.5, EnableNER: false},
 		Report:  ReportConfig{OutDir: "reports", Formats: []string{"excel", "html", "json"}, MaskSamples: true},
 		Web:     WebConfig{Enabled: true, Listen: "127.0.0.1:8080", SessionTTLMin: 480, StaticDir: "web/out"},
+		Notify:  NotifyConfig{Enabled: false, WebhookURL: "", TimeoutMs: 5000},
 	}
 }
 

@@ -71,11 +71,66 @@ func (d *detector) DetectValue(_ context.Context, value string) ([]port.Hit, err
 		if r.Regex == "" {
 			continue
 		}
-		if !passByteScan(r.Bytescan, value) {
+		re := d.compiled[r.RuleID]
+		if re == nil {
 			continue
 		}
-		re := d.compiled[r.RuleID]
-		if re == nil || !re.MatchString(value) {
+		// 候选顺序：原值优先（保持既有行为），整串未命中且规则类型声明支持时
+		// 再尝试切分候选（docs/12 提升路径 BD-03：+86/分隔符变形形态）。
+		candidates := []string{value}
+		if segmentableTypes[r.SensitiveType] {
+			if cand := digitCandidate(value); cand != "" && cand != value {
+				candidates = append(candidates, cand)
+			}
+		}
+		hit, matched := matchRegexRule(r, re, candidates)
+		if !matched {
+			continue
+		}
+		hits = append(hits, hit)
+	}
+	return hits, nil
+}
+
+// segmentableTypes 支持引擎级「切分候选」的敏感类型（docs/12 提升路径 BD-03/RS-07）。
+var segmentableTypes = map[string]bool{
+	"MOBILE_PHONE": true,
+}
+
+// digitCandidate 从含分隔符或国家码前缀的文本中切出手机号候选：
+// 移除全部非数字字符后，恰为 11 位（分隔符形态如 138-1234-5678；纯 11 位
+// 与原值相同，由调用方去重跳过）或 13 位且以 86 开头（国家码形态如
+// +8613812345678 / 8613812345678）时返回 11 位候选，否则返回空串。
+// 保守策略：不切任意子串——13/11 以外的长度（如 18 位身份证、16~19 位
+// 银行卡）不产生候选；13 位 86 前缀切出的候选仍须过号段校验器兜底。
+func digitCandidate(raw string) string {
+	var b strings.Builder
+	b.Grow(len(raw))
+	for i := 0; i < len(raw); i++ {
+		if c := raw[i]; c >= '0' && c <= '9' {
+			b.WriteByte(c)
+		}
+	}
+	digits := b.String()
+	switch len(digits) {
+	case 11:
+		return digits
+	case 13:
+		if strings.HasPrefix(digits, "86") {
+			return digits[2:]
+		}
+	}
+	return ""
+}
+
+// matchRegexRule 依次对候选值执行字节扫描、正则与校验器，返回首个命中。
+// 命中候选为切分值时，掩码样例按候选值生成（掩码函数按标准格式脱敏）。
+func matchRegexRule(r port.Rule, re *regexp.Regexp, candidates []string) (port.Hit, bool) {
+	for _, cand := range candidates {
+		if !passByteScan(r.Bytescan, cand) {
+			continue
+		}
+		if !re.MatchString(cand) {
 			continue
 		}
 		verify := true
@@ -84,24 +139,24 @@ func (d *detector) DetectValue(_ context.Context, value string) ([]port.Hit, err
 			if fn == nil {
 				verify = false
 			} else {
-				verify = fn(value)
+				verify = fn(cand)
 			}
 		}
 		conf := "low"
 		if verify {
 			conf = "high"
 		}
-		hits = append(hits, port.Hit{
+		return port.Hit{
 			RuleID:        r.RuleID,
 			SensitiveType: r.SensitiveType,
 			Confidence:    conf,
-			MaskedValue:   mask.ByType(r.SensitiveType, value),
+			MaskedValue:   mask.ByType(r.SensitiveType, cand),
 			SourceForm:    "plaintext",
 			VerifyPassed:  verify,
 			Threshold:     r.Threshold,
-		})
+		}, true
 	}
-	return hits, nil
+	return port.Hit{}, false
 }
 
 // DetectRow 对一行多列取值识别，扁平返回全部命中。

@@ -23,6 +23,7 @@ import {
   TaskTable,
 } from '@/components/business/tasks';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { ScheduleCard } from '@/components/business/schedules';
 
 export default function TasksPage() {
   const router = useRouter();
@@ -175,6 +176,8 @@ export default function TasksPage() {
         onDraftChange={(draft) => store.setDraft(draft)}
         onSubmit={() => void handleSubmit()}
       />
+
+      <ScheduleCard datasources={dataSourceStore.items} />
     </div>
   );
 }

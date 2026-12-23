@@ -1,6 +1,11 @@
 package rule
 
-import "dbdlp/internal/domain/port"
+import (
+	"sort"
+	"sync"
+
+	"dbdlp/internal/domain/port"
+)
 
 // BuiltinRules 内置识别规则（自研，对应 docs/02 §6.2/§6.3）。
 // 校验器名须已在 registry 注册；Version 由加载器统一填充。
@@ -122,11 +127,92 @@ var columnNameHints = []struct {
 	{"COMPANY", []string{"company", "公司", "企业", "单位", "corp", "gs"}},
 }
 
+// DefaultColumnHints 返回内置列名关键词映射（敏感类型 → 关键词列表）。
+func DefaultColumnHints() map[string][]string {
+	m := make(map[string][]string, len(columnNameHints))
+	for _, h := range columnNameHints {
+		kws := append([]string(nil), h.Keywords...)
+		sort.Strings(kws)
+		m[h.Type] = kws
+	}
+	return m
+}
+
+// 列名关键词注册表：DB 真源可通过 SetColumnHints 覆盖内置映射（RWMutex 保护，
+// 扫描运行中的替换对后续值识别生效）。
+var (
+	hintMu              sync.RWMutex
+	columnHintsOverride map[string][]string
+)
+
+// SetColumnHints 注入自定义列名关键词映射；传 nil/空映射恢复内置默认。
+func SetColumnHints(hints map[string][]string) {
+	hintMu.Lock()
+	defer hintMu.Unlock()
+	if len(hints) == 0 {
+		columnHintsOverride = nil
+		return
+	}
+	m := make(map[string][]string, len(hints))
+	for t, kws := range hints {
+		cleaned := make([]string, 0, len(kws))
+		for _, kw := range kws {
+			if kw != "" {
+				cleaned = append(cleaned, kw)
+			}
+		}
+		if len(cleaned) > 0 {
+			m[t] = cleaned
+		}
+	}
+	columnHintsOverride = m
+}
+
+// effectiveColumnHints 返回当前生效的映射（覆盖值或内置默认）。
+func effectiveColumnHints() map[string][]string {
+	hintMu.RLock()
+	defer hintMu.RUnlock()
+	if columnHintsOverride != nil {
+		return columnHintsOverride
+	}
+	return nil
+}
+
 // MatchColumnMeta 按字段名/注释关键词匹配元数据弱命中类型；无匹配返回空。
+// 优先使用 SetColumnHints 注入的映射，未注入时使用内置关键词。
 func MatchColumnMeta(columnName, comment string) []string {
+	hintMu.RLock()
+	override := columnHintsOverride
+	hintMu.RUnlock()
+
+	var pairs []struct {
+		Type     string
+		Keywords []string
+	}
+	if override != nil {
+		types := make([]string, 0, len(override))
+		for t := range override {
+			types = append(types, t)
+		}
+		sort.Strings(types)
+		for _, t := range types {
+			pairs = append(pairs, struct {
+				Type     string
+				Keywords []string
+			}{t, override[t]})
+		}
+	} else {
+		for _, h := range columnNameHints {
+			pairs = append(pairs, struct {
+				Type     string
+				Keywords []string
+			}{h.Type, h.Keywords})
+		}
+	}
+
 	var out []string
 	hay := lowerASCII(columnName + " " + comment)
-	for _, h := range columnNameHints {
+	for _, h := range pairs {
 		for _, kw := range h.Keywords {
 			if containsToken(hay, kw) {
 				out = append(out, h.Type)

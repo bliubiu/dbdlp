@@ -9,6 +9,7 @@ import type {
   DashboardSummary,
   PageData,
   ReportArtifact,
+  ReportCompareResult,
   ReportFormat,
   ReportGenerateResult,
   RuleListResult,
@@ -37,6 +38,17 @@ export function generateReport(input: {
 /** 下载报告（记录审计），返回文件流 */
 export function downloadReport(id: string): Promise<Blob> {
   return request<Blob>(`/reports/${encodeURIComponent(id)}/download`, { method: 'GET', raw: true });
+}
+
+/** 基线对比（资产漂移）：diff 两次终态任务的字段台账 */
+export function compareReports(
+  baseTaskId: string,
+  targetTaskId: string,
+): Promise<ReportCompareResult> {
+  return request<ReportCompareResult>('/reports/compare', {
+    method: 'GET',
+    query: { baseTaskId, targetTaskId },
+  });
 }
 
 /* ---------------------------------------------------------------- 规则 */
@@ -84,6 +96,21 @@ export function importRules(content: string): Promise<RuleListResult> {
 /** 从数据库真源导出 rules.yaml 物料 */
 export function exportRules(): Promise<Blob> {
   return request<Blob>('/rules/export', { method: 'GET', raw: true });
+}
+
+/** 列名关键词映射（敏感类型 → 关键词列表，列名吻合度判定真源） */
+export function getColumnKeywords(): Promise<{ keywords: Record<string, string[]> }> {
+  return request<{ keywords: Record<string, string[]> }>('/rules/keywords', { method: 'GET' });
+}
+
+/** 替换列名关键词映射（空对象恢复内置默认） */
+export function setColumnKeywords(
+  keywords: Record<string, string[]>,
+): Promise<{ keywords: Record<string, string[]> }> {
+  return request<{ keywords: Record<string, string[]> }>('/rules/keywords', {
+    method: 'PUT',
+    body: { keywords },
+  });
 }
 
 /* ---------------------------------------------------------------- 概览 */

@@ -39,9 +39,10 @@ type yamlRule struct {
 }
 
 type yamlFile struct {
-	Version string      `yaml:"version"`
-	Globals yamlGlobals `yaml:"globals"`
-	Rules   []yamlRule  `yaml:"rules"`
+	Version             string              `yaml:"version"`
+	Globals             yamlGlobals         `yaml:"globals"`
+	Rules               []yamlRule          `yaml:"rules"`
+	ColumnMatchKeywords map[string][]string `yaml:"column_match_keywords"`
 }
 
 // defaultThreshold 规则未声明 threshold 时的兜底置信阈值。
@@ -242,15 +243,16 @@ func Validate(rules []port.Rule) error {
 	return nil
 }
 
-// ParseYAMLFile 解析 rules.yaml 物料，返回规则定义与 globals.disabled_rules。
+// ParseYAMLFile 解析 rules.yaml 物料，返回规则定义、globals.disabled_rules
+// 与 column_match_keywords 关键词映射（可为 nil，表示物料未声明该段）。
 // 文件仅作为导入/导出物料，不直接参与运行期规则加载。
-func ParseYAMLFile(data []byte) ([]port.Rule, []string, error) {
+func ParseYAMLFile(data []byte) ([]port.Rule, []string, map[string][]string, error) {
 	var f yamlFile
 	if err := yaml.Unmarshal(data, &f); err != nil {
-		return nil, nil, fmt.Errorf("规则文件解析失败：%w", err)
+		return nil, nil, nil, fmt.Errorf("规则文件解析失败：%w", err)
 	}
 	if strings.TrimSpace(f.Version) == "" {
-		return nil, nil, fmt.Errorf("规则文件 version 不能为空")
+		return nil, nil, nil, fmt.Errorf("规则文件 version 不能为空")
 	}
 	globalThreshold := f.Globals.DefaultThreshold
 	if globalThreshold <= 0 {
@@ -260,7 +262,7 @@ func ParseYAMLFile(data []byte) ([]port.Rule, []string, error) {
 	for _, yr := range f.Rules {
 		id := strings.TrimSpace(yr.RuleID)
 		if id == "" {
-			return nil, nil, fmt.Errorf("存在 rule_id 为空的规则")
+			return nil, nil, nil, fmt.Errorf("存在 rule_id 为空的规则")
 		}
 		threshold := yr.Threshold
 		if threshold <= 0 {
@@ -289,14 +291,19 @@ func ParseYAMLFile(data []byte) ([]port.Rule, []string, error) {
 		})
 	}
 	if err := Validate(rules); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return rules, f.Globals.DisabledRules, nil
+	return rules, f.Globals.DisabledRules, f.ColumnMatchKeywords, nil
 }
 
-// MarshalYAMLFile 将规则集序列化为 rules.yaml 物料文本。
-func MarshalYAMLFile(rules []port.Rule) ([]byte, error) {
+// MarshalYAMLFile 将规则集序列化为 rules.yaml 物料文本；hints 为列名关键词映射
+//（nil/空时写出内置默认，保证物料自包含）。
+func MarshalYAMLFile(rules []port.Rule, hints map[string][]string) ([]byte, error) {
 	f := yamlFile{Version: "1.0.0", Globals: yamlGlobals{DefaultThreshold: defaultThreshold}}
+	if len(hints) == 0 {
+		hints = DefaultColumnHints()
+	}
+	f.ColumnMatchKeywords = hints
 	for _, r := range rules {
 		f.Rules = append(f.Rules, yamlRule{
 			RuleID:        r.RuleID,

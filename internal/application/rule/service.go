@@ -17,19 +17,32 @@ type Service struct {
 
 func NewService(st port.Store) *Service { return &Service{store: st} }
 
-// Seed 仅当规则真源表为空时写入内置规则（幂等）。
+// Seed 仅当规则真源表为空时写入内置规则（幂等）；关键词映射表为空时
+// 写入内置关键词（幂等）。
 func (s *Service) Seed(ctx context.Context) error {
 	existing, err := s.store.ListRuleDefinitions(ctx)
 	if err != nil {
 		return fmt.Errorf("读取规则真源失败：%w", err)
 	}
-	if len(existing) > 0 {
-		return nil
+	if len(existing) == 0 {
+		if err := s.store.UpsertRuleDefinitions(ctx, domainrule.BuiltinRules()); err != nil {
+			return err
+		}
 	}
-	return s.store.UpsertRuleDefinitions(ctx, domainrule.BuiltinRules())
+	n, err := s.store.CountColumnKeywords(ctx)
+	if err != nil {
+		return fmt.Errorf("读取列名关键词失败：%w", err)
+	}
+	if n == 0 {
+		if err := s.store.ReplaceColumnKeywords(ctx, domainrule.DefaultColumnHints()); err != nil {
+			return fmt.Errorf("初始化列名关键词失败：%w", err)
+		}
+	}
+	return nil
 }
 
 // Load 从 DB 加载规则、校验并计算稳定版本；新版本首次加载时写入快照。
+// 同时把列名关键词映射注入识别域（列名吻合度判定，docs/02 §14.4）。
 func (s *Service) Load(ctx context.Context) ([]port.Rule, string, error) {
 	rules, err := s.store.ListRuleDefinitions(ctx)
 	if err != nil {
@@ -48,6 +61,11 @@ func (s *Service) Load(ctx context.Context) ([]port.Rule, string, error) {
 	snap, serr := s.store.ListRulesByVersion(ctx, version)
 	if serr == nil && len(snap) == 0 {
 		_ = s.store.SaveRuleSnapshot(ctx, version, rules)
+	}
+	if hints, herr := s.store.ListColumnKeywords(ctx); herr == nil {
+		domainrule.SetColumnHints(hints)
+	} else {
+		return nil, "", fmt.Errorf("读取列名关键词失败：%w", herr)
 	}
 	return rules, version, nil
 }
@@ -111,7 +129,7 @@ func (s *Service) Delete(ctx context.Context, ruleID string) ([]port.Rule, strin
 
 // ImportYAML 将 rules.yaml 物料合并进 DB 真源（按 rule_id 覆盖或新增）。
 func (s *Service) ImportYAML(ctx context.Context, data []byte) ([]port.Rule, string, error) {
-	incoming, disabled, err := domainrule.ParseYAMLFile(data)
+	incoming, disabled, hints, err := domainrule.ParseYAMLFile(data)
 	if err != nil {
 		return nil, "", err
 	}
@@ -148,14 +166,61 @@ func (s *Service) ImportYAML(ctx context.Context, data []byte) ([]port.Rule, str
 	if err := s.store.UpsertRuleDefinitions(ctx, merged); err != nil {
 		return nil, "", fmt.Errorf("导入规则失败：%w", err)
 	}
+	// 物料声明了 column_match_keywords 段则整体替换关键词映射（未声明则保持现状）。
+	if hints != nil {
+		if err := s.store.ReplaceColumnKeywords(ctx, hints); err != nil {
+			return nil, "", fmt.Errorf("导入列名关键词失败：%w", err)
+		}
+	}
 	return s.Load(ctx)
 }
 
-// ExportYAML 从 DB 真源导出 rules.yaml 物料文本。
+// ExportYAML 从 DB 真源导出 rules.yaml 物料文本（含列名关键词映射）。
 func (s *Service) ExportYAML(ctx context.Context) ([]byte, error) {
 	rules, err := s.store.ListRuleDefinitions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return domainrule.MarshalYAMLFile(rules)
+	hints, err := s.store.ListColumnKeywords(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return domainrule.MarshalYAMLFile(rules, hints)
+}
+
+// ColumnKeywords 读取当前列名关键词映射（DB 为空时返回内置默认）。
+func (s *Service) ColumnKeywords(ctx context.Context) (map[string][]string, error) {
+	hints, err := s.store.ListColumnKeywords(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(hints) == 0 {
+		return domainrule.DefaultColumnHints(), nil
+	}
+	return hints, nil
+}
+
+// SetColumnKeywords 校验并替换列名关键词映射；空映射恢复内置默认。
+// 返回替换后的生效映射。
+func (s *Service) SetColumnKeywords(ctx context.Context, hints map[string][]string) (map[string][]string, error) {
+	if len(hints) == 0 {
+		hints = domainrule.DefaultColumnHints()
+	}
+	for t, kws := range hints {
+		if t == "" {
+			return nil, fmt.Errorf("关键词映射的敏感类型不能为空")
+		}
+		if len(kws) == 0 {
+			return nil, fmt.Errorf("敏感类型 %s 的关键词列表不能为空", t)
+		}
+		for _, kw := range kws {
+			if kw == "" {
+				return nil, fmt.Errorf("敏感类型 %s 存在空白关键词", t)
+			}
+		}
+	}
+	if err := s.store.ReplaceColumnKeywords(ctx, hints); err != nil {
+		return nil, fmt.Errorf("保存列名关键词失败：%w", err)
+	}
+	return s.ColumnKeywords(ctx)
 }

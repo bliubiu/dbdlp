@@ -12,11 +12,13 @@ import (
 	"dbdlp/internal/application/datasource"
 	apprule "dbdlp/internal/application/rule"
 	"dbdlp/internal/application/scan"
+	"dbdlp/internal/application/schedule"
 	"dbdlp/internal/domain/port"
 	"dbdlp/internal/infrastructure/config"
 	"dbdlp/internal/infrastructure/crypto"
 	dsdriver "dbdlp/internal/infrastructure/datasource"
 	"dbdlp/internal/infrastructure/logging"
+	"dbdlp/internal/infrastructure/notify/webhook"
 	"dbdlp/internal/infrastructure/reporter"
 	"dbdlp/internal/infrastructure/store"
 	"dbdlp/internal/interfaces/cli"
@@ -27,13 +29,20 @@ import (
 
 // App 进程级装配结果：持有根命令与需释放的资源。
 type App struct {
-	Root   *cobra.Command
-	logger port.Logger
-	store  *store.SQLiteStore
+	Root     *cobra.Command
+	logger   port.Logger
+	store    *store.SQLiteStore
+	closers  []func()
 }
+
+// OnClose 注册进程退出时的资源释放回调。
+func (a *App) OnClose(fn func()) { a.closers = append(a.closers, fn) }
 
 // Close 释放进程级资源（日志器与本地存储）。
 func (a *App) Close() {
+	for _, fn := range a.closers {
+		fn()
+	}
 	if a.logger != nil {
 		_ = a.logger.Close()
 	}
@@ -98,6 +107,11 @@ func NewApp(configDir string) (*App, error) {
 	scanSvc := scan.NewService(st, driverFactory, reporterFactory, rulesLoader, cipher.Decrypt, logger, cfg.Scan.SampleRows, cfg.Scan.MaxTextLen).
 		WithScheduling(cfg.Scan.BatchIntervalMs, cfg.Scan.LowPeakWindow).
 		WithAuditActor("cli")
+	// 任务完成 webhook 告警（[notify] 段，docs/05 §4.5 运营闭环）。
+	if cfg.Notify.Enabled && cfg.Notify.WebhookURL != "" {
+		scanSvc.SetNotifier(webhook.NewNotifier(cfg.Notify.WebhookURL, cfg.Notify.TimeoutMs,
+			cfg.Notify.HighFindingsThreshold, cfg.Notify.FailedTablesThreshold, logger))
+	}
 	dsSvc := datasource.NewService(st, driverFactory, cipher, cfg.DefaultAlgorithm(), logger)
 
 	// 控制台管理员引导：仅在提供环境变量且账号尚不存在时创建，已存在则不覆盖口令。
@@ -120,11 +134,16 @@ func NewApp(configDir string) (*App, error) {
 			embedded = webfs.StaticFS
 			staticEmbedded = true
 		}
+		// 定时扫描计划调度器（周期调度，docs/05 §4.5 运营闭环）。
+		schedSvc := schedule.NewService(st, scanSvc, logger)
+		schedSvc.Start()
+		app.OnClose(schedSvc.Stop)
 		h, err := httpapi.New(httpapi.Deps{
 			Store:           st,
 			ScanSvc:         scanSvc,
 			DsSvc:           dsSvc,
 			RuleSvc:         ruleSvc,
+			ScheduleSvc:     schedSvc,
 			ReporterFactory: reporterFactory,
 			RulesLoader:     rulesLoader,
 			Logger:          logger,

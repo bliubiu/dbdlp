@@ -90,6 +90,7 @@ func (s *Service) resumeImpl(ctx context.Context, taskID, reportFormat, outDir s
 	if err := s.store.UpdateTaskStatus(ctx, taskID, status, summary); err != nil {
 		return res, fmt.Errorf("更新任务状态失败：%w", err)
 	}
+	s.notifyTaskFinished(ctx, taskID, env.cfg.ID, env.cfg.Name, status, summary, env.ver)
 	s.log(ctx, port.LevelINFO, "断点续扫完成",
 		port.Field{Key: "任务", Value: taskID},
 		port.Field{Key: "状态", Value: string(status)},

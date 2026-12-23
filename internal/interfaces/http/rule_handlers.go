@@ -118,6 +118,41 @@ func (s *Server) handleDeleteRule(w http.ResponseWriter, r *http.Request) {
 	s.writeRuleResult(w, rules, version)
 }
 
+// handleGetColumnKeywords 读取列名关键词映射（DB 为空回内置默认）。
+func (s *Server) handleGetColumnKeywords(w http.ResponseWriter, r *http.Request) {
+	if !s.requireRuleSvc(w) {
+		return
+	}
+	hints, err := s.ruleSvc.ColumnKeywords(r.Context())
+	if err != nil {
+		writeAPIError(w, errInternal("读取列名关键词失败"))
+		return
+	}
+	writeData(w, map[string]any{"keywords": hints})
+}
+
+// handleSetColumnKeywords 替换列名关键词映射；空映射恢复内置默认。
+func (s *Server) handleSetColumnKeywords(w http.ResponseWriter, r *http.Request) {
+	if !s.requireRuleSvc(w) {
+		return
+	}
+	var req struct {
+		Keywords map[string][]string `json:"keywords"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeError(w, err)
+		return
+	}
+	hints, err := s.ruleSvc.SetColumnKeywords(r.Context(), req.Keywords)
+	if err != nil {
+		writeAPIError(w, errInvalid("保存列名关键词失败："+err.Error()))
+		return
+	}
+	s.audit(r.Context(), currentUser(r.Context()).Username, "rule.keywords.update", "column_keyword", "",
+		"更新列名关键词映射", auditResultOK, "", clientIP(r))
+	writeData(w, map[string]any{"keywords": hints})
+}
+
 // handleImportRules 导入 rules.yaml 物料到 DB 真源。
 func (s *Server) handleImportRules(w http.ResponseWriter, r *http.Request) {
 	if !s.requireRuleSvc(w) {

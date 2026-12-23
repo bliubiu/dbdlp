@@ -25,6 +25,7 @@ import {
 import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow, NumericCell } from '@/components/ui/table';
+import { getColumnKeywords, setColumnKeywords } from '@/services/system';
 import { formatDateTime } from '@/lib/format';
 import type { RuleItem, RuleSnapshot, RuleWriteInput } from '@/types/api';
 
@@ -478,5 +479,174 @@ export function RuleFormDialog({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/* -------------------------------------------------------- *ColumnKeywordsCard */
+
+/** 列名关键词编辑卡片：按敏感类型维护关键词（逗号分隔），整体替换保存 */
+export function ColumnKeywordsCard({ onChanged }: { onChanged?: () => void }) {
+  const [entries, setEntries] = React.useState<Array<{ type: string; keywords: string }>>([]);
+  const [loading, setLoading] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [message, setMessage] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await getColumnKeywords();
+      setEntries(
+        Object.entries(result.keywords)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([type, keywords]) => ({ type, keywords: keywords.join(', ') })),
+      );
+    } catch {
+      setError('列名关键词加载失败，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  const collect = () => {
+    const map: Record<string, string[]> = {};
+    for (const e of entries) {
+      const type = e.type.trim();
+      const kws = e.keywords
+        .split(/[,，]/)
+        .map((k) => k.trim())
+        .filter(Boolean);
+      if (type && kws.length > 0) {
+        map[type] = kws;
+      }
+    }
+    return map;
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const keywords = collect();
+      if (Object.keys(keywords).length === 0) {
+        setError('至少保留一个敏感类型的关键词；如需恢复内置默认请使用「恢复默认」按钮');
+        return;
+      }
+      await setColumnKeywords(keywords);
+      setMessage('列名关键词已保存，对新建扫描任务即时生效');
+      onChanged?.();
+    } catch {
+      setError('保存列名关键词失败，请稍后重试');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      await setColumnKeywords({});
+      setMessage('已恢复内置默认关键词');
+      await load();
+      onChanged?.();
+    } catch {
+      setError('恢复默认失败，请稍后重试');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-[var(--space-2)]">
+          <Braces size={16} aria-hidden="true" />
+          列名关键词
+        </CardTitle>
+        <CardDescription>
+          列名/注释含关键词时提升对应敏感类型的列级判定吻合度；保存后对新建扫描任务即时生效
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-[var(--space-3)] p-[var(--card-padding)]">
+        {error ? (
+          <Alert tone="danger" title="操作失败">
+            {error}
+          </Alert>
+        ) : null}
+        {message ? (
+          <Alert tone="success" title="操作成功">
+            {message}
+          </Alert>
+        ) : null}
+        {loading ? (
+          <>
+            <Skeleton className="h-[36px] w-full" />
+            <Skeleton className="h-[36px] w-full" />
+          </>
+        ) : (
+          <div className="flex flex-col gap-[var(--space-2)]">
+            {entries.map((entry, idx) => (
+              <div key={idx} className="grid grid-cols-1 items-center gap-[var(--space-2)] sm:grid-cols-[minmax(140px,220px)_1fr_auto]">
+                <input
+                  className={fieldClass}
+                  value={entry.type}
+                  aria-label="敏感类型"
+                  placeholder="敏感类型"
+                  onChange={(e) =>
+                    setEntries((prev) => prev.map((item, i) => (i === idx ? { ...item, type: e.target.value } : item)))
+                  }
+                />
+                <input
+                  className={fieldClass}
+                  value={entry.keywords}
+                  aria-label={`${entry.type || '未命名类型'} 的关键词`}
+                  placeholder="关键词，逗号分隔，如：证件号码, 证件号"
+                  onChange={(e) =>
+                    setEntries((prev) => prev.map((item, i) => (i === idx ? { ...item, keywords: e.target.value } : item)))
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`移除 ${entry.type || '未命名类型'}`}
+                  onClick={() => setEntries((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  <X size={14} aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setEntries((prev) => [...prev, { type: '', keywords: '' }])}
+          >
+            <Plus size={14} aria-hidden="true" />
+            添加类型
+          </Button>
+          <div className="flex items-center gap-[var(--space-2)]">
+            <Button type="button" variant="ghost" size="sm" loading={saving} onClick={() => void handleReset()}>
+              恢复默认
+            </Button>
+            <Button type="button" variant="primary" size="sm" loading={saving} onClick={() => void handleSave()}>
+              <ShieldCheck size={14} aria-hidden="true" />
+              保存关键词
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

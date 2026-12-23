@@ -103,6 +103,13 @@ CREATE TABLE IF NOT EXISTS rule_definition (
     threshold REAL NOT NULL DEFAULT 0.5, bytescan TEXT NOT NULL DEFAULT '{}',
     dictionary TEXT NOT NULL DEFAULT '[]', dict_kind TEXT,
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS column_keyword (
+    sensitive_type TEXT NOT NULL, keyword TEXT NOT NULL, PRIMARY KEY(sensitive_type, keyword));
+CREATE TABLE IF NOT EXISTS scan_schedule (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, data_source_ids TEXT NOT NULL DEFAULT '[]',
+    parallel INTEGER NOT NULL DEFAULT 3, cron_expr TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1, last_run_at TEXT, next_run_at TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 `
 
 // SQLiteStore port.Store 的 SQLite 实现。

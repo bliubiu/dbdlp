@@ -82,7 +82,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 }
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** 查询参数；值为 undefined/null/空串 的键自动忽略 */
   query?: QueryParams;
   /** JSON 请求体 */

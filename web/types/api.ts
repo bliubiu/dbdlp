@@ -403,6 +403,54 @@ export interface ReportGenerateResult {
   filePath: string;
 }
 
+/** GET /api/v1/reports/compare 条目视图 */
+export interface ReportCompareItem {
+  dataSourceId: string;
+  schemaName: string;
+  tableName: string;
+  columnName: string;
+  sensitiveTypes: string[];
+  hitRatio: number;
+  riskLevel: string;
+  /** 仅 escalated 条目携带：基线任务的风险等级 */
+  prevRiskLevel?: string;
+}
+
+/** GET /api/v1/reports/compare 响应 data：基线对比（资产漂移） */
+export interface ReportCompareResult {
+  baseTaskId: string;
+  targetTaskId: string;
+  baseVersion: string;
+  targetVersion: string;
+  added: ReportCompareItem[];
+  escalated: ReportCompareItem[];
+  resolved: ReportCompareItem[];
+  summary: { added: number; escalated: number; resolved: number };
+}
+
+/** 定时扫描计划 */
+export interface ScanSchedule {
+  id: string;
+  name: string;
+  dataSourceIds: string[];
+  parallel: number;
+  cronExpr: string;
+  enabled: boolean;
+  lastRunAt: string;
+  nextRunAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** POST/PATCH /api/v1/schedules 请求体 */
+export interface ScheduleWriteInput {
+  name: string;
+  dataSourceIds: string[];
+  parallel?: number;
+  cronExpr: string;
+  enabled: boolean;
+}
+
 /* -------------------------------------------------------------- 概览 */
 
 /** GET /api/v1/dashboard/summary 响应 data（ECharts 数据源） */

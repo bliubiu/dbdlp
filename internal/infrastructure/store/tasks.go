@@ -23,12 +23,13 @@ func (s *SQLiteStore) GetTask(ctx context.Context, id string) (port.ScanTask, er
 	row := s.db.QueryRowContext(ctx, `SELECT id,data_source_id,scope,status,rule_version,sample_rows,batch_size,concurrency,low_peak_window,triggered_by,summary,error_message,started_at,finished_at,created_at,updated_at,deleted_at
 		FROM scan_task WHERE id=?`, id)
 	var t port.ScanTask
-	var scope, summary, errMsg, started, finished, deleted sql.NullString
+	var scope, lowPeak, summary, errMsg, started, finished, deleted sql.NullString
 	if err := row.Scan(&t.ID, &t.DataSourceID, &scope, &t.Status, &t.RuleVersion, &t.SampleRows, &t.BatchSize, &t.Concurrency,
-		&t.LowPeakWindow, &t.TriggeredBy, &summary, &errMsg, &started, &finished, &t.CreatedAt, &t.UpdatedAt, &deleted); err != nil {
+		&lowPeak, &t.TriggeredBy, &summary, &errMsg, &started, &finished, &t.CreatedAt, &t.UpdatedAt, &deleted); err != nil {
 		return port.ScanTask{}, err
 	}
 	t.Scope = scope.String
+	t.LowPeakWindow = lowPeak.String
 	t.Summary = summary.String
 	t.ErrorMessage = errMsg.String
 	t.StartedAt = started.String

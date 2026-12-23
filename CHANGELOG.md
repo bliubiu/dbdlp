@@ -3,6 +3,24 @@
 > 版本规范：CalVer `YYYY.MMDD.MICRO`（年.月日.迭代号）
 > 说明：2026.11.14 起进入**代码实施**阶段，此前条目为文档体系迭代记录。
 
+## [ 2026.12.23.1 ] - 0.8.0
+
+### ✨ New Features 新增功能
+
+- 【识别引擎】手机号切分候选识别（docs/05、docs/12 §3C）：`Detect` 增加二遍匹配，新增 `digitCandidate` 保守切分——仅对「含分隔符且去分隔后恰为 11 位」「13 位以 86 开头」两种形态产出候选，不切任意子串，覆盖 `+86`/空格/连字符/点/括号/全角标点等分隔形态；自建集严格召回由 11.5% 提升至 99.5%（199/200），纯 11 位回归无副作用。
+- 【规则管理】列名匹配关键词（`column_match_keywords`）可配置：新增 `column_keyword` 表与 `GET/PUT /api/v1/rules/keywords`，内置 12 类 62 词首次种子写入；引擎侧 `columnHints` 由硬编码改为注册表注入（整体替换语义），YAML 物料透传该段；规则页新增「列名关键词」卡片（按类型编辑、整类保存）。此前列名元数据匹配词写死在代码里，现场无法按业务列命名习惯调优。
+- 【报告中心】基线对比（资产漂移）报告：`GET /api/v1/reports/compare?baseTaskId=&targetTaskId=`，按「数据源+模式+表+字段」键 diff 两次扫描结果，输出 `added`（新增敏感字段）/`escalated`（风险升级）/`resolved`（已消除）三清单，前端报告页新增对比卡片，双任务下拉 + 分组结果展示，支撑周期性合规巡检的资产漂移跟踪。
+- 【告警通知】webhook 告警（docs/02）：新增 `[notify]` 配置段（`enabled`/`webhook_url`/`hit_threshold`/`fail_threshold`），实现 `port.Notifier` 的异步 POST JSON（超时 10s、失败仅 WARN 不阻断、panic 恢复）；任务四条终态路径（流水线完成/失败、重试终态、断点续扫终态）统一经 `notifyFinished` 上报，命中数或失败数达阈值才触发，避免每任务刷屏。
+- 【周期调度】定时扫描计划：新增 `scan_schedule` 表、`Schedule` CRUD 与 5 条 `/api/v1/schedules` 路由；调度表达式支持 `HH:MM`（每日）/`每 N 分钟`（1~1440）/`每 N 小时`（1~720）；`Service.Run` ticker 驱动，同计划触发期间占位防重，命中后复用批量扫描（`RunBatch`，goroutine + `WithoutCancel` 与请求解耦）；前端任务页新增「定时计划」卡片（创建/启停/删除/立即执行）。Web 模式随服务启动、`OnClose` 优雅停止。
+
+### 🐛 Bug Fixes 问题修复
+
+- 【任务查询】`GetTask` 将可空列 `low_peak_window` 直接 `Scan` 进 `string`，NULL 行报错导致任务详情读取失败；改用 `sql.NullString` 承接。
+
+### 📚 Docs 文档更新
+
+- docs/02 新增关键词配置、对比报告、定时计划三组 API 契约；docs/05 补充手机号切分候选规格与保守切分边界；docs/12 新增 §3C 切分候选复测记录（11.5%→99.5%）。
+
 ## [ 2026.12.22.1 ] - 0.7.0
 
 ### ⚠️ Breaking Changes 破坏性变更

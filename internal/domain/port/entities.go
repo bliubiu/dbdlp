@@ -75,6 +75,37 @@ type TaskSummary struct {
 	Message        string
 }
 
+// NotifyEvent 任务完成告警事件（webhook 推送载荷，docs/05 §4.5 运营闭环）。
+type NotifyEvent struct {
+	Event          string      // 固定 scan.finished
+	TaskID         string      // 任务 ID
+	DataSourceID   string      // 数据源 ID
+	DataSourceName string      // 数据源实例名（可读）
+	Status         string      // done | partial | failed
+	RuleVersion    string      // 规则版本
+	Summary        TaskSummary // 任务摘要
+	OccurredAt     string      // 事件时间（本地时间文本）
+}
+
+// Notifier 告警通知端口；实现方须自行保证不阻塞、不 panic、失败仅记日志。
+type Notifier interface {
+	Notify(event NotifyEvent)
+}
+
+// ScanSchedule 定时扫描计划（周期调度，docs/05 §4.5 运营闭环）。
+type ScanSchedule struct {
+	ID            string   // 计划 ID
+	Name          string   // 计划名称
+	DataSourceIDs []string // 计划扫描的数据源列表
+	Parallel      int      // 任务并发数（1~8）
+	CronExpr      string   // 周期表达式：HH:MM（每日）／每 N 分钟／每 N 小时
+	Enabled       bool     // 启停
+	LastRunAt     string   // 最近触发时间
+	NextRunAt     string   // 下次触发时间
+	CreatedAt     string
+	UpdatedAt     string
+}
+
 // TableMeta 表元数据。
 type TableMeta struct {
 	ID           string

@@ -24,6 +24,7 @@ type Service struct {
 	batchIntervalMs int
 	lowPeakWindow   string
 	auditActor      string
+	notifier        port.Notifier
 }
 
 // 本文件实现扫描编排：元数据 → 采样 → 识别 → 聚合 → 台账 → 报告。
@@ -124,6 +125,44 @@ func (s *Service) RunBatch(ctx context.Context, dataSourceIDs []string, parallel
 	}
 }
 
+// SetNotifier 注入任务完成告警器（webhook，docs/05 §4.5 运营闭环）。
+func (s *Service) SetNotifier(n port.Notifier) { s.notifier = n }
+
+// notifyTaskFinished 任务进入终态后推送告警；异步执行，通知失败不影响任务状态。
+func (s *Service) notifyTaskFinished(ctx context.Context, taskID, dsID, dsName string, status port.TaskStatus, summary port.TaskSummary, ruleVersion string) {
+	if s.notifier == nil {
+		return
+	}
+	event := port.NotifyEvent{
+		Event:          "scan.finished",
+		TaskID:         taskID,
+		DataSourceID:   dsID,
+		DataSourceName: dsName,
+		Status:         string(status),
+		RuleVersion:    ruleVersion,
+		Summary:        summary,
+		OccurredAt:     port.NowText(),
+	}
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				s.log(context.Background(), port.LevelWARN, "告警通知器异常已恢复",
+					port.Field{Key: "任务", Value: taskID},
+					port.Field{Key: "原因", Value: fmt.Sprint(r)})
+			}
+		}()
+		s.notifier.Notify(event)
+	}()
+}
+
+// dataSourceNameOf 查询可读实例名；失败回退数据源 ID。
+func (s *Service) dataSourceNameOf(ctx context.Context, dsID string) string {
+	if ds, err := s.store.GetDataSource(ctx, dsID); err == nil && ds.Name != "" {
+		return ds.Name
+	}
+	return dsID
+}
+
 func (s *Service) runPipeline(ctx context.Context, cfg port.DataSourceConfig, scope port.ScanScope, reportFormat, outDir string) (string, error) {
 	rules, version, err := s.rulesLoader()
 	if err != nil {
@@ -143,6 +182,7 @@ func (s *Service) runPipeline(ctx context.Context, cfg port.DataSourceConfig, sc
 	}
 	fail := func(reason string) (string, error) {
 		_ = s.store.UpdateTaskStatus(ctx, taskID, port.TaskStatusFailed, port.TaskSummary{Message: reason})
+		s.notifyTaskFinished(ctx, taskID, cfg.ID, cfg.Name, port.TaskStatusFailed, port.TaskSummary{Message: reason}, version)
 		s.log(ctx, port.LevelERROR, "扫描任务失败", port.Field{Key: "任务", Value: taskID}, port.Field{Key: "原因", Value: reason})
 		s.auditTask(ctx, "task.start", taskID, "数据源="+cfg.Name, "failed", reason)
 		return "", fmt.Errorf("%s", reason)
@@ -193,6 +233,7 @@ func (s *Service) runPipeline(ctx context.Context, cfg port.DataSourceConfig, sc
 	if err := s.store.UpdateTaskStatus(ctx, taskID, status, summary); err != nil {
 		return "", fmt.Errorf("更新任务状态失败：%w", err)
 	}
+	s.notifyTaskFinished(ctx, taskID, cfg.ID, cfg.Name, status, summary, version)
 	s.log(ctx, port.LevelINFO, "扫描任务完成",
 		port.Field{Key: "任务", Value: taskID},
 		port.Field{Key: "状态", Value: string(status)},

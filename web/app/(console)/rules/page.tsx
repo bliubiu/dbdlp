@@ -13,6 +13,7 @@ import { useRuleStore } from '@/stores/useRuleStore';
 import { Button } from '@/components/ui/button';
 import { Alert, Badge } from '@/components/ui/primitives';
 import {
+  ColumnKeywordsCard,
   RuleDetailPanel,
   RuleFormDialog,
   RuleSnapshotList,
@@ -142,6 +143,7 @@ export default function RulesPage() {
             currentVersion={store.version}
             onSelect={(version) => void store.fetchRules(version)}
           />
+          <ColumnKeywordsCard onChanged={() => void store.fetchRules()} />
         </div>
         <div className="lg:col-span-4">
           <RuleDetailPanel rule={selected} onEdit={(rule) => setFormRule(rule)} />

@@ -25,12 +25,19 @@ type ConfigEcho struct {
 	RetentionDays   int    `json:"retentionDays"`
 }
 
+// ScheduleRunner 定时扫描计划调度器生命周期接口。
+type ScheduleRunner interface {
+	Start()
+	Stop()
+}
+
 // Deps 是 API 层依赖。
 type Deps struct {
 	Store           port.Store
 	ScanSvc         *scan.Service
 	DsSvc           *datasource.Service
 	RuleSvc         *apprule.Service
+	ScheduleSvc     ScheduleRunner // 定时扫描计划调度器（可选；未注入时计划端点提示未初始化）
 	ReporterFactory func(format port.ReportFormat) (port.Reporter, error)
 	RulesLoader     func() ([]port.Rule, string, error)
 	Logger          port.Logger
@@ -55,6 +62,7 @@ type Server struct {
 	scanSvc         *scan.Service
 	dsSvc           *datasource.Service
 	ruleSvc         *apprule.Service
+	scheduleSvc     ScheduleRunner
 	reporterFactory func(format port.ReportFormat) (port.Reporter, error)
 	rulesLoader     func() ([]port.Rule, string, error)
 	logger          port.Logger
@@ -104,6 +112,7 @@ func newServer(deps Deps) (*Server, error) {
 		scanSvc:         deps.ScanSvc,
 		dsSvc:           deps.DsSvc,
 		ruleSvc:         deps.RuleSvc,
+		scheduleSvc:     deps.ScheduleSvc,
 		reporterFactory: deps.ReporterFactory,
 		rulesLoader:     deps.RulesLoader,
 		logger:          deps.Logger,
@@ -196,10 +205,20 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/rules/import", s.authed(s.handleImportRules))
 	mux.HandleFunc("PATCH /api/v1/rules/{id}", s.authed(s.handleUpdateRule))
 	mux.HandleFunc("DELETE /api/v1/rules/{id}", s.authed(s.handleDeleteRule))
+	mux.HandleFunc("GET /api/v1/rules/keywords", s.authed(s.handleGetColumnKeywords))
+	mux.HandleFunc("PUT /api/v1/rules/keywords", s.authed(s.handleSetColumnKeywords))
+
+	// 定时扫描计划（周期调度）
+	mux.HandleFunc("GET /api/v1/schedules", s.authed(s.handleListSchedules))
+	mux.HandleFunc("POST /api/v1/schedules", s.authed(s.handleCreateSchedule))
+	mux.HandleFunc("PATCH /api/v1/schedules/{id}", s.authed(s.handleUpdateSchedule))
+	mux.HandleFunc("DELETE /api/v1/schedules/{id}", s.authed(s.handleDeleteSchedule))
+	mux.HandleFunc("POST /api/v1/schedules/{id}/run", s.authed(s.handleRunSchedule))
 
 	// 报告
 	mux.HandleFunc("POST /api/v1/reports", s.authed(s.handleCreateReport))
 	mux.HandleFunc("GET /api/v1/reports", s.authed(s.handleListReports))
+	mux.HandleFunc("GET /api/v1/reports/compare", s.authed(s.handleCompareReports))
 	mux.HandleFunc("GET /api/v1/reports/{id}/download", s.authed(s.handleDownloadReport))
 
 	// 仪表盘／审计／配置
