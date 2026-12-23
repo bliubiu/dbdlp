@@ -27,7 +27,8 @@ export interface DataSourceFormValues {
   username: string;
   /** 永不持久化 */
   password: string;
-  includeSchemas: string[];
+  /** 纳入模式原始输入（保留逗号、空格等中间态字符，提交时再规整） */
+  includeSchemas: string;
   excludeTables: string;
   excludeColumns: string;
 }
@@ -40,7 +41,7 @@ export const emptyFormValues: DataSourceFormValues = {
   serviceName: '',
   username: '',
   password: '',
-  includeSchemas: [],
+  includeSchemas: '',
   excludeTables: '',
   excludeColumns: '',
 };
@@ -178,11 +179,11 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
       dialect: values.dialect,
       host: values.host.trim(),
       port: Number(values.port),
-      serviceName: values.serviceName.trim(),
+      serviceName: values.dialect === 'dameng' ? '' : values.serviceName.trim(),
       username: values.username.trim(),
       password: values.password,
       // 后端契约：三个范围为逗号分隔 string（ContainsToken 按 , 切分），非数组
-      includeSchemas: values.includeSchemas.join(','),
+      includeSchemas: normalizeScopeList(values.includeSchemas),
       excludeTables: values.excludeTables
         .split(/[\n,]/)
         .map((s) => s.trim())
@@ -229,6 +230,15 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
     }
   },
 }));
+
+/** 逗号分隔范围串规整：兼容中英文逗号，去空白与空项，输出英文逗号分隔 */
+export function normalizeScopeList(value: string): string {
+  return value
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(',');
+}
 
 /** 从后端中文校验消息推断出错字段（仅用于 1001 的就近回显） */
 function guessFieldFromMessage(message: string): string | null {

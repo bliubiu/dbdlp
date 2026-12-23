@@ -70,7 +70,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
           username: detail.username,
           password: '',
           // 后端详情契约：三个范围为逗号分隔 string
-          includeSchemas: splitScope(detail.includeSchemas),
+          includeSchemas: detail.includeSchemas ?? '',
           excludeTables: splitScope(detail.excludeTables).join('\n'),
           excludeColumns: splitScope(detail.excludeColumns).join('\n'),
         });
@@ -109,7 +109,7 @@ export function DataSourceFormPage({ id }: { id?: string }) {
         setFieldError('port', '端口必须是 1 到 65535 之间的整数');
         valid = false;
       }
-      if (!values.serviceName.trim()) {
+      if (values.dialect !== 'dameng' && !values.serviceName.trim()) {
         setFieldError('serviceName', '请输入服务名或库名，长度不超过 128 位');
         valid = false;
       }
@@ -136,7 +136,9 @@ export function DataSourceFormPage({ id }: { id?: string }) {
     const errors: Record<string, string> = {};
     if (!values.displayName.trim()) errors.displayName = '请输入实例名称，长度不超过 64 个字符';
     if (!values.host.trim()) errors.host = '请输入主机名或 IPv4 地址';
-    if (!values.serviceName.trim()) errors.serviceName = '请输入服务名或库名';
+    if (values.dialect !== 'dameng' && !values.serviceName.trim()) {
+      errors.serviceName = '请输入服务名或库名';
+    }
     if (!values.username.trim()) errors.username = '请输入只读账号';
     if (!isEdit && !values.password) errors.password = '请输入只读账号密码';
 
@@ -188,7 +190,9 @@ export function DataSourceFormPage({ id }: { id?: string }) {
               <CardHeader>
                 <CardTitle>连接信息</CardTitle>
                 <p className="text-[var(--text-xs)] text-[var(--muted)]">
-                  填写实例名称、主机端口、服务名与只读账号；密码仅做输入
+                  {store.values.dialect === 'dameng'
+                    ? '填写实例名称、主机端口与只读账号；达梦无需服务名/库名，密码仅做输入'
+                    : '填写实例名称、主机端口、服务名与只读账号；密码仅做输入'}
                 </p>
               </CardHeader>
               <CardContent className="flex flex-col gap-[var(--space-4)]">
@@ -257,21 +261,25 @@ export function DataSourceFormPage({ id }: { id?: string }) {
                     />
                   </Field>
 
-                  <Field
-                    label="服务名 / 库名"
-                    htmlFor="ds-serviceName"
-                    required
-                    error={store.errors.serviceName}
-                  >
-                    <Input
-                      id="ds-serviceName"
-                      value={store.values.serviceName}
-                      onChange={(e) => store.setValue('serviceName', e.target.value)}
-                      placeholder="例如：DAMENG"
-                      aria-invalid={store.errors.serviceName ? 'true' : undefined}
-                      aria-describedby={store.errors.serviceName ? 'ds-serviceName-error' : undefined}
-                    />
-                  </Field>
+                  {store.values.dialect !== 'dameng' ? (
+                    <Field
+                      label="服务名 / 库名"
+                      htmlFor="ds-serviceName"
+                      required
+                      error={store.errors.serviceName}
+                    >
+                      <Input
+                        id="ds-serviceName"
+                        value={store.values.serviceName}
+                        onChange={(e) => store.setValue('serviceName', e.target.value)}
+                        placeholder="例如：DAMENG"
+                        aria-invalid={store.errors.serviceName ? 'true' : undefined}
+                        aria-describedby={
+                          store.errors.serviceName ? 'ds-serviceName-error' : undefined
+                        }
+                      />
+                    </Field>
+                  ) : null}
 
                   <Field label="只读账号" htmlFor="ds-username" required error={store.errors.username}>
                     <Input

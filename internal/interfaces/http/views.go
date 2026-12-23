@@ -39,6 +39,8 @@ type DataSourceView struct {
 	QueryTimeoutMs int    `json:"queryTimeoutMs"`
 	LastTestAt     string `json:"lastTestAt"`
 	LastTestOk     bool   `json:"lastTestOk"`
+	// ConnectionState 连接状态：unknown（未验证）/ ok（连接正常）/ failed（连接异常）。
+	ConnectionState string `json:"connectionState"`
 	Enabled        bool   `json:"enabled"`
 	Remark         string `json:"remark"`
 	CreatedAt      string `json:"createdAt"`
@@ -60,8 +62,20 @@ func (s *Server) newDataSourceView(ds port.DataSource) DataSourceView {
 		IncludeSchemas: ds.IncludeSchemas, ExcludeTables: ds.ExcludeTables, ExcludeColumns: ds.ExcludeColumns,
 		ConnMaxOpen: ds.ConnMaxOpen, ConnMaxIdle: ds.ConnMaxIdle, ConnTimeoutMs: ds.ConnTimeoutMs,
 		QueryTimeoutMs: ds.QueryTimeoutMs, LastTestAt: ds.LastTestAt, LastTestOk: ds.LastTestOk,
-		Enabled: ds.Enabled, Remark: ds.Remark, CreatedAt: ds.CreatedAt, UpdatedAt: ds.UpdatedAt,
+		ConnectionState: connectionStateOf(ds),
+		Enabled:         ds.Enabled, Remark: ds.Remark, CreatedAt: ds.CreatedAt, UpdatedAt: ds.UpdatedAt,
 	}
+}
+
+// connectionStateOf 由最近一次连接测试结果推导连接状态（列表与总览共用）。
+func connectionStateOf(ds port.DataSource) string {
+	if ds.LastTestAt == "" {
+		return "unknown"
+	}
+	if ds.LastTestOk {
+		return "ok"
+	}
+	return "failed"
 }
 
 // newDataSourceViews 批量构造视图。

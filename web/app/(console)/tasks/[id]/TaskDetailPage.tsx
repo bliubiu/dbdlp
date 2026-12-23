@@ -8,7 +8,6 @@
  */
 
 import * as React from 'react';
-import { useParams } from 'next/navigation';
 import { ClipboardList, Activity, SlidersHorizontal, TriangleExclamationPoint } from 'lucide-react';
 import { useTaskDetailStore } from '@/stores/useTaskDetailStore';
 import { listAuditLogs } from '@/services/system';
@@ -25,12 +24,12 @@ import {
 } from '@/components/business/task-detail';
 import type { AuditLog } from '@/types/api';
 import { PageDensity } from '@/components/shell/PageDensity';
+import { usePathId } from '@/lib/route';
 
 type ActionKind = 'pause' | 'resume' | 'retry' | null;
 
 export function TaskDetailPage() {
-  const params = useParams<{ id: string }>();
-  const id = typeof params?.id === 'string' ? params.id : '';
+  const { id, resolved } = usePathId(0);
   const store = useTaskDetailStore();
   const [auditLogs, setAuditLogs] = React.useState<AuditLog[]>([]);
   const [action, setAction] = React.useState<ActionKind>(null);
@@ -38,14 +37,14 @@ export function TaskDetailPage() {
   const [actionError, setActionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!id) return;
+    if (!resolved || !id) return;
     void store.load(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [resolved, id]);
 
   // 任务运行中时按 3 秒轮询进度
   React.useEffect(() => {
-    if (!id) return;
+    if (!resolved || !id) return;
     const status = store.progress?.status ?? store.task?.status;
     if (status !== 'running') return;
     store.startPolling(id);
@@ -55,7 +54,7 @@ export function TaskDetailPage() {
 
   // 审计日志按任务目标过滤
   React.useEffect(() => {
-    if (!id) return;
+    if (!resolved || !id) return;
     let cancelled = false;
     void listAuditLogs({ page: 1, limit: 50 })
       .then((result) => {
@@ -87,6 +86,15 @@ export function TaskDetailPage() {
     setPending(false);
     setAction(null);
   };
+
+  if (!resolved) {
+    return (
+      <div className="flex flex-col gap-[var(--space-3)]">
+        <Skeleton className="h-[120px] w-full" />
+        <Skeleton className="h-[200px] w-full" />
+      </div>
+    );
+  }
 
   if (!id) {
     return (

@@ -613,17 +613,26 @@ export function FindingTable({
     [items, selected, onToggle, onToggleAll, SortableHeader, onOpenDetail],
   );
 
-  const visibleColumns = React.useMemo(
-    () => columns.filter((col) => (col.id ? visible(col.id) : true)),
-    [columns, visible],
-  );
+  // 交给 TanStack 的 columnVisibility 统一控制显隐：accessor 列构建前没有 col.id（由 accessorKey 派生），
+	// 若在构建前按 col.id 过滤，accessor 列永远过滤不掉，导致表头与「列显隐」勾选不一致。
+	const columnVisibility = React.useMemo(() => {
+		const state: Record<string, boolean> = {};
+		columns.forEach((col) => {
+			const cid =
+				col.id ??
+				('accessorKey' in col && typeof col.accessorKey === 'string' ? col.accessorKey : undefined);
+			if (cid && !visible(cid)) state[cid] = false;
+		});
+		return state;
+	}, [columns, visible]);
 
-  const table = useReactTable({
-    data: items,
-    columns: visibleColumns,
-    getCoreRowModel: getCoreRowModel(),
-    getRowId: (row) => row.id,
-  });
+	const table = useReactTable({
+		data: items,
+		columns,
+		state: { columnVisibility },
+		getCoreRowModel: getCoreRowModel(),
+		getRowId: (row) => row.id,
+	});
 
   if (loading) {
     return (
@@ -661,7 +670,7 @@ export function FindingTable({
           <tbody>
             {table.getRowModel().rows.length === 0 ? (
               <tr>
-                <td colSpan={visibleColumns.length} className="h-[180px] text-center">
+                <td colSpan={table.getVisibleLeafColumns().length} className="h-[180px] text-center">
                   <div className="flex flex-col items-center gap-[var(--space-2)]">
                     <Inbox size={24} aria-hidden="true" className="text-[var(--meta)]" />
                     <p className="text-[var(--text-sm)] text-[var(--muted)]">当前筛选条件下没有命中字段</p>

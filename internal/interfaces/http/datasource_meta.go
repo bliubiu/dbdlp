@@ -142,14 +142,14 @@ func (s *Server) applyDisplayNameRemarkEnabled(ctx context.Context, id, displayN
 }
 
 // generateInstanceName 自动生成唯一实例标识（ds- + 8 位随机十六进制），查重防碰撞。
-func (s *Server) generateInstanceName(r *http.Request) (string, error) {
+func (s *Server) generateInstanceName(ctx context.Context) (string, error) {
 	for range 5 {
 		var b [4]byte
 		if _, err := rand.Read(b[:]); err != nil {
 			return "", err
 		}
 		name := fmt.Sprintf("ds-%x", b)
-		existing, err := s.store.GetDataSourceByName(r.Context(), name)
+		existing, err := s.store.GetDataSourceByName(ctx, name)
 		if err != nil || existing.ID == "" {
 			return name, nil
 		}

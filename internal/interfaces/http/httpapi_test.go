@@ -61,6 +61,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Store:         st,
 		Cipher:        c,
 		SessionTTLMin: 60,
+		ReportOutDir:  filepath.Join(dir, "reports"),
 		ConfigEcho: ConfigEcho{
 			LogLevel: "INFO", SampleRows: 20, StorageDriver: "sqlite",
 			CryptoAlgorithm: "aes256gcm", RetentionDays: 32,

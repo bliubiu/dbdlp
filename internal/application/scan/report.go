@@ -4,6 +4,7 @@ package scan
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -43,9 +44,13 @@ func (s *Service) exportReport(ctx context.Context, taskID, dataSourceID, versio
 				port.Field{Key: "原因", Value: err.Error()})
 			return fmt.Errorf("导出 %s 报告失败：%w", f, err)
 		}
-		if err := s.store.SaveReportArtifact(ctx, port.ReportArtifact{
+		artifact := port.ReportArtifact{
 			TaskID: taskID, Format: f, FilePath: path, GeneratedBy: "scan", CreatedAt: nowText(), UpdatedAt: nowText(),
-		}); err != nil {
+		}
+		if info, serr := os.Stat(path); serr == nil {
+			artifact.FileSize = info.Size()
+		}
+		if err := s.store.SaveReportArtifact(ctx, artifact); err != nil {
 			// 产物已落盘，仅登记失败：记 WARN 不影响交付。
 			s.log(ctx, port.LevelWARN, "报告产物登记失败",
 				port.Field{Key: "任务", Value: taskID},

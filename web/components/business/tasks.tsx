@@ -25,6 +25,7 @@ import {
   Plus,
   RefreshCw,
   ScanSearch,
+  Search,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -50,6 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/overlays';
 import { formatDateTime, TASK_STATUS_LABEL } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { DataSource, ScanTask, TaskStatus } from '@/types/api';
 
 /* ---------------------------------------------------------- *TaskStatusBadge */
@@ -374,17 +376,71 @@ export function NewTaskDialog({
   onSubmit: () => void;
 }) {
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [keyword, setKeyword] = React.useState('');
+  const [onlyOk, setOnlyOk] = React.useState(false);
+  React.useEffect(() => {
+    if (open) {
+      setKeyword('');
+      setOnlyOk(false);
+      setFormError(null);
+    }
+  }, [open]);
+  // 仅连接正常的数据源可发起扫描（未验证/连接异常需先到数据源管理完成测试连接）
+  const okDatasources = React.useMemo(
+    () => datasources.filter((item) => item.connectionState === 'ok'),
+    [datasources],
+  );
+  // 数据源筛选：关键词匹配实例名称/实例标识/方言，可选仅看连接正常
+  const filteredDatasources = React.useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return datasources.filter((item) => {
+      if (onlyOk && item.connectionState !== 'ok') return false;
+      if (!q) return true;
+      return [item.displayName, item.name, item.id, item.dialect]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
+    });
+  }, [datasources, keyword, onlyOk]);
+  const filteredOk = React.useMemo(
+    () => filteredDatasources.filter((item) => item.connectionState === 'ok'),
+    [filteredDatasources],
+  );
+  const allFilteredOkSelected =
+    filteredOk.length > 0 && filteredOk.every((item) => draft.dataSourceIds.includes(item.id));
+  const stateLabel = (state?: string) =>
+    state === 'ok' ? '连接正常' : state === 'failed' ? '连接异常' : '未验证';
 
   const toggleDataSource = (id: string) => {
+    if (pending) return;
+    const target = datasources.find((item) => item.id === id);
+    if (!target || target.connectionState !== 'ok') return;
+    setFormError(null);
     const next = draft.dataSourceIds.includes(id)
       ? draft.dataSourceIds.filter((item) => item !== id)
       : [...draft.dataSourceIds, id];
     onDraftChange({ dataSourceIds: next });
   };
 
+  const toggleFilteredOk = () => {
+    if (pending) return;
+    setFormError(null);
+    const next = new Set(draft.dataSourceIds);
+    if (allFilteredOkSelected) {
+      for (const item of filteredOk) next.delete(item.id);
+    } else {
+      for (const item of filteredOk) next.add(item.id);
+    }
+    onDraftChange({ dataSourceIds: [...next] });
+  };
+
   const handleSubmit = () => {
+    if (pending) return;
     if (draft.dataSourceIds.length === 0) {
       setFormError('请选择要扫描的数据源');
+      return;
+    }
+    if (draft.dataSourceIds.some((id) => !okDatasources.some((d) => d.id === id))) {
+      setFormError('所选数据源中包含未验证或连接异常的项，请重新选择');
       return;
     }
     if (draft.parallel < 1 || draft.parallel > 8) {
@@ -401,69 +457,151 @@ export function NewTaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-24px)] w-[min(720px,calc(100vw-24px))] flex-col overflow-hidden p-[var(--space-5)]">
+        <DialogHeader className="mb-[var(--space-3)] shrink-0 pr-8">
           <DialogTitle>发起扫描任务</DialogTitle>
           <DialogDescription>
-            扫描按只读账号采样识别敏感字段；可勾选多个数据源批量执行，参数缺省取服务端配置。
+            扫描按只读账号采样识别敏感字段；仅连接正常的数据源可选。单数据源同步执行并自动打开任务详情，多数据源后台并发执行；任务完成后均自动生成 HTML 审计报告。
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-[var(--space-4)]">
-          <Field
-            label="数据源"
-            htmlFor="new-task-datasource"
-            required
-            error={formError && draft.dataSourceIds.length === 0 ? formError : undefined}
-            hint="可勾选多个；同一数据源同时仅允许一个运行中任务，已受理任务按并发数依次执行"
+        {pending ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-[var(--space-3)] flex shrink-0 items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-xs)] text-[var(--fg)]"
           >
-            <div className="max-h-[176px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] p-[var(--space-2)]">
-              {datasources.length === 0 ? (
-                <p className="py-[var(--space-2)] text-[var(--text-sm)] text-[var(--muted)]">
-                  暂无数据源，请先在「数据源管理」创建
-                </p>
-              ) : (
-                <div className="flex flex-col gap-[var(--space-1)]">
-                  {datasources.map((item) => (
-                    <label
-                      key={item.id}
-                      className="flex cursor-pointer items-center gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-1)] py-[var(--space-1)]"
-                    >
-                      <Checkbox
-                        checked={draft.dataSourceIds.includes(item.id)}
-                        onCheckedChange={() => toggleDataSource(item.id)}
-                        aria-label={`选择数据源 ${item.displayName}`}
-                      />
-                      <span className="text-[var(--text-sm)] text-[var(--fg)]">
-                        {item.displayName}
-                      </span>
-                    </label>
-                  ))}
+            <LoaderCircle size={14} aria-hidden="true" className="shrink-0 animate-spin" />
+            <span>
+              {draft.dataSourceIds.length === 1
+                ? '正在发起并同步执行扫描，预计数秒，请勿关闭窗口…'
+                : '正在受理批量扫描任务，请稍候…'}
+            </span>
+          </div>
+        ) : error ? (
+          <p
+            role="alert"
+            className="mb-[var(--space-3)] shrink-0 rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--danger)]"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        <div className="min-h-0 flex-1 overflow-y-auto pr-[var(--space-1)]">
+          <div className="flex flex-col gap-[var(--space-3)]">
+            <Field
+              label="数据源"
+              htmlFor="new-task-datasource"
+              required
+              error={formError && draft.dataSourceIds.length === 0 ? formError : undefined}
+              hint="支持按实例名称/标识/方言筛选；仅连接正常的数据源可选，未验证/连接异常请先到数据源管理完成测试连接"
+            >
+              <div className="flex flex-col gap-[var(--space-2)]">
+                <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+                  <div className="relative min-w-[200px] flex-1">
+                    <Search
+                      size={14}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[var(--space-2)] top-1/2 -translate-y-1/2 text-[var(--meta)]"
+                    />
+                    <Input
+                      id="new-task-datasource"
+                      value={keyword}
+                      onChange={(e) => setKeyword(e.target.value)}
+                      placeholder="筛选数据源：实例名称 / 标识 / 方言"
+                      disabled={pending}
+                      className="pl-[28px]"
+                    />
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-[var(--space-1)] text-[var(--text-xs)] text-[var(--fg-2)]">
+                    <Checkbox
+                      checked={onlyOk}
+                      disabled={pending}
+                      onCheckedChange={(checked) => setOnlyOk(checked === true)}
+                      aria-label="仅看连接正常的数据源"
+                    />
+                    仅看连接正常
+                  </label>
                 </div>
-              )}
-            </div>
-            <div className="mt-[var(--space-1)] flex items-center justify-between">
-              <span className="text-[var(--text-xs)] text-[var(--muted)]">
-                已选 {draft.dataSourceIds.length} 个数据源
-              </span>
-              <button
-                type="button"
-                className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2"
-                onClick={() =>
-                  onDraftChange({
-                    dataSourceIds:
-                      draft.dataSourceIds.length === datasources.length
-                        ? []
-                        : datasources.map((item) => item.id),
-                  })
-                }
-              >
-                {draft.dataSourceIds.length === datasources.length && datasources.length > 0
-                  ? '取消全选'
-                  : '全选'}
-              </button>
-            </div>
-          </Field>
+
+                <div className="max-h-[168px] overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--border)] p-[var(--space-2)]">
+                  {datasources.length === 0 ? (
+                    <p className="py-[var(--space-2)] text-[var(--text-sm)] text-[var(--muted)]">
+                      暂无数据源，请先在「数据源管理」创建
+                    </p>
+                  ) : filteredDatasources.length === 0 ? (
+                    <div className="flex flex-col items-center gap-[var(--space-1)] py-[var(--space-3)] text-center">
+                      <p className="text-[var(--text-sm)] text-[var(--muted)]">没有符合筛选条件的数据源</p>
+                      <button
+                        type="button"
+                        className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2"
+                        onClick={() => {
+                          setKeyword('');
+                          setOnlyOk(false);
+                        }}
+                      >
+                        清空筛选条件
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-[var(--space-1)]">
+                      {filteredDatasources.map((item) => {
+                        const stateOk = item.connectionState === 'ok';
+                        return (
+                          <label
+                            key={item.id}
+                            className={cn(
+                              'flex items-center justify-between gap-[var(--space-2)] rounded-[var(--radius-sm)] px-[var(--space-1)] py-[var(--space-1)]',
+                              stateOk && !pending
+                                ? 'cursor-pointer hover:bg-[var(--surface-warm)]'
+                                : 'cursor-not-allowed opacity-60',
+                            )}
+                          >
+                            <span className="flex min-w-0 items-center gap-[var(--space-2)]">
+                              <Checkbox
+                                checked={draft.dataSourceIds.includes(item.id)}
+                                disabled={!stateOk || pending}
+                                onCheckedChange={() => toggleDataSource(item.id)}
+                                aria-label={`选择数据源 ${item.displayName}`}
+                              />
+                              <span className="truncate text-[var(--text-sm)] text-[var(--fg)]">
+                                {item.displayName}
+                              </span>
+                            </span>
+                            <Badge
+                              tone={
+                                item.connectionState === 'ok'
+                                  ? 'success'
+                                  : item.connectionState === 'failed'
+                                    ? 'danger'
+                                    : 'neutral'
+                              }
+                            >
+                              {stateLabel(item.connectionState)}
+                            </Badge>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-[var(--space-2)]">
+                  <span className="text-[var(--text-xs)] text-[var(--muted)]">
+                    已选 {draft.dataSourceIds.length} 个数据源 · 当前筛选命中 {filteredDatasources.length} 个（可用{' '}
+                    {okDatasources.length} 个）
+                  </span>
+                  <button
+                    type="button"
+                    disabled={pending || filteredOk.length === 0}
+                    className="text-[var(--text-xs)] text-[var(--accent)] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={toggleFilteredOk}
+                  >
+                    {allFilteredOkSelected ? '取消全选当前可用' : `全选当前可用（${filteredOk.length}）`}
+                  </button>
+                </div>
+              </div>
+            </Field>
 
           <div className="grid grid-cols-1 gap-[var(--space-3)] sm:grid-cols-2">
             <Field
@@ -479,6 +617,7 @@ export function NewTaskDialog({
                 min={1}
                 max={1000}
                 value={draft.sampleRows}
+                disabled={pending}
                 onChange={(e) => onDraftChange({ sampleRows: Number(e.target.value) })}
               />
             </Field>
@@ -488,6 +627,7 @@ export function NewTaskDialog({
                 type="number"
                 min={1}
                 value={draft.batchSize}
+                disabled={pending}
                 onChange={(e) => onDraftChange({ batchSize: Number(e.target.value) })}
               />
             </Field>
@@ -505,6 +645,7 @@ export function NewTaskDialog({
                 min={1}
                 max={8}
                 value={draft.parallel}
+                disabled={pending}
                 onChange={(e) => onDraftChange({ parallel: Number(e.target.value) })}
               />
             </Field>
@@ -514,6 +655,7 @@ export function NewTaskDialog({
                 type="number"
                 min={1}
                 value={draft.concurrency}
+                disabled={pending}
                 onChange={(e) => onDraftChange({ concurrency: Number(e.target.value) })}
               />
             </Field>
@@ -525,30 +667,42 @@ export function NewTaskDialog({
                 id="new-task-window"
                 value={draft.lowPeakWindow}
                 placeholder="例如 01:00-06:00"
+                disabled={pending}
                 onChange={(e) => onDraftChange({ lowPeakWindow: e.target.value })}
               />
             </Field>
           </div>
 
+          <p className="text-[var(--text-xs)] text-[var(--muted)]">
+            {draft.dataSourceIds.length === 1
+              ? '单数据源：发起后同步执行扫描，自动生成 HTML 审计报告，完成后自动打开任务详情。'
+              : draft.dataSourceIds.length > 1
+                ? `多数据源：后台按任务并发数 ${draft.parallel || 1} 并发执行，单任务完成后自动生成 HTML 审计报告，可在任务列表观察进度。`
+                : '选择 1 个数据源将同步执行并自动打开任务详情；选择多个将后台并发执行。'}
+          </p>
+
           <p className="flex items-start gap-[var(--space-1)] rounded-[var(--radius-sm)] bg-[var(--surface-warm)] px-[var(--space-2)] py-[var(--space-2)] text-[var(--text-xs)] text-[var(--muted)]">
             <CalendarClock size={14} aria-hidden="true" className="mt-[2px] shrink-0" />
             建议在业务低峰期执行扫描任务，避免影响生产库读写。
           </p>
-
-          {error ? (
-            <p role="alert" className="text-[var(--text-sm)] text-[var(--danger)]">
-              {error}
-            </p>
-          ) : null}
+          </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="mt-[var(--space-3)] shrink-0 border-t border-[var(--border)] pt-[var(--space-3)]">
           <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
             取消
           </Button>
-          <Button onClick={handleSubmit} loading={pending}>
-            <Plus size={16} aria-hidden="true" />
-            发起任务
+          <Button onClick={handleSubmit} loading={pending} disabled={pending}>
+            {pending ? (
+              <LoaderCircle size={16} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Plus size={16} aria-hidden="true" />
+            )}
+            {pending
+              ? draft.dataSourceIds.length === 1
+                ? '正在扫描，请稍候…'
+                : '正在受理…'
+              : '发起任务'}
           </Button>
         </DialogFooter>
       </DialogContent>

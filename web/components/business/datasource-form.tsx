@@ -163,8 +163,8 @@ export function ScopeEditor({
   excludeColumns,
   onColumnsChange,
 }: {
-  includeSchemas: string[];
-  onSchemasChange: (value: string[]) => void;
+  includeSchemas: string;
+  onSchemasChange: (value: string) => void;
   excludeTables: string;
   onTablesChange: (value: string) => void;
   excludeColumns: string;
@@ -179,15 +179,8 @@ export function ScopeEditor({
       >
         <Input
           id="ds-schemas"
-          value={includeSchemas.join(',')}
-          onChange={(e) =>
-            onSchemasChange(
-              e.target.value
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean),
-            )
-          }
+          value={includeSchemas}
+          onChange={(e) => onSchemasChange(e.target.value)}
           placeholder="例如：SYSDBA,SALES,HR"
         />
       </Field>
@@ -239,15 +232,20 @@ export function FormSummary({
   port: number;
   serviceName: string;
   username: string;
-  includeSchemas: string[];
+  includeSchemas: string;
 }) {
+  const isDameng = dialect === 'dameng';
+  const schemaTokens = includeSchemas
+    .split(/[,，]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   const rows: [string, string][] = [
     ['实例名称', name || '—'],
     ['数据库方言', dialect || '—'],
     ['主机:端口', host ? `${host}:${port}` : '—'],
-    ['服务名', serviceName || '—'],
+    ['服务名', isDameng ? '—（达梦无需填写）' : serviceName || '—'],
     ['只读账号', username || '—'],
-    ['纳入模式', includeSchemas.length > 0 ? includeSchemas.join(', ') : '全部非系统模式'],
+    ['纳入模式', schemaTokens.length > 0 ? schemaTokens.join(', ') : '全部非系统模式'],
   ];
 
   return (

@@ -83,7 +83,7 @@ func (s *Server) handleCreateDataSource(w http.ResponseWriter, r *http.Request) 
 	// 实例标识：请求未提供时自动生成（系统维护，用户无需感知）
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		genName, gerr := s.generateInstanceName(r)
+		genName, gerr := s.generateInstanceName(r.Context())
 		if gerr != nil {
 			writeAPIError(w, errInternal("生成实例标识失败，请稍后重试"))
 			return

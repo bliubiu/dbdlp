@@ -189,6 +189,9 @@ func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
 		if info, serr := os.Stat(item.FilePath); serr != nil || info.IsDir() {
 			view.FileMissing = true
 			view.Status = "failed"
+		} else if view.FileSize <= 0 {
+			// 历史自动报告记录可能未写入文件大小，列表以磁盘实际大小兜底展示。
+			view.FileSize = info.Size()
 		}
 		views = append(views, view)
 	}

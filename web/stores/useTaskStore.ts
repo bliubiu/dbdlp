@@ -26,6 +26,8 @@ interface TaskState {
   hasMore: boolean;
   loading: boolean;
   error: string | null;
+  /** 发起任务弹窗内的提交错误（与列表加载错误分开，避免弹窗误显示列表错误） */
+  submitError: string | null;
   /** 筛选 */
   status: string;
   dataSourceId: string;
@@ -45,6 +47,7 @@ interface TaskState {
   setDataSourceId: (dataSourceId: string) => void;
   setPage: (page: number) => void;
   setDraft: (draft: Partial<TaskState['draft']>) => void;
+  resetDraftSelection: () => void;
   submitDraft: () => Promise<SubmitResult | null>;
   startPolling: (taskId: string) => void;
   stopPolling: () => void;
@@ -58,6 +61,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   hasMore: false,
   loading: false,
   error: null,
+  submitError: null,
   status: '',
   dataSourceId: '',
   draft: {
@@ -99,13 +103,18 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   setDataSourceId: (dataSourceId) => set({ dataSourceId, page: 1 }),
   setPage: (page) => set({ page }),
 
-  setDraft: (draft) => set({ draft: { ...get().draft, ...draft } }),
+  setDraft: (draft) =>
+    set({ draft: { ...get().draft, ...draft }, submitError: null }),
+  resetDraftSelection: () =>
+    set({ draft: { ...get().draft, dataSourceIds: [] }, submitError: null }),
 
   submitDraft: async () => {
     const draft = get().draft;
     if (draft.dataSourceIds.length === 0) {
+      set({ submitError: '请选择要扫描的数据源' });
       return null;
     }
+    set({ submitError: null });
     try {
       // 单选走单数据源路径（同步执行、可跳详情）；多选走批量路径（后台并发执行）
       const single = draft.dataSourceIds.length === 1;
@@ -119,13 +128,15 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         lowPeakWindow: draft.lowPeakWindow || undefined,
       });
       await get().fetchList();
+      // 提交成功后清空本次勾选，保留其余参数作为下次默认值
+      set({ draft: { ...get().draft, dataSourceIds: [] } });
       return {
         taskId: result.taskId,
         message: result.message ?? (single ? '扫描任务已发起，正在执行' : '批量扫描任务已受理'),
       };
     } catch (error) {
       const message = error instanceof ApiError ? error.message : '任务发起失败，请稍后重试';
-      set({ error: message });
+      set({ submitError: message });
       return null;
     }
   },

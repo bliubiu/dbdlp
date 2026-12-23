@@ -11,6 +11,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
   Activity,
   CircleCheck,
@@ -24,6 +25,7 @@ import {
   Play,
   RotateCcw,
   SlidersHorizontal,
+  Table2,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/primitives';
@@ -95,6 +97,12 @@ export function TaskHeader({
           >
             <RotateCcw size={16} aria-hidden="true" />
             重试失败对象（{failedCount}）
+          </Button>
+          <Button variant="secondary" size="sm" asChild>
+            <Link href={`/findings?taskId=${encodeURIComponent(task.id)}`}>
+              <Table2 size={16} aria-hidden="true" />
+              查看结果台账
+            </Link>
           </Button>
         </div>
       </CardHeader>

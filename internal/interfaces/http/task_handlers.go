@@ -99,7 +99,8 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := currentUser(r.Context()).Username
-	taskID, err := s.scanSvc.Run(r.Context(), dsID, "", "")
+	// 发起即自动导出 HTML 审计报告（report_artifact，generated_by=scan），无需再手动生成。
+	taskID, err := s.scanSvc.Run(r.Context(), dsID, "html", s.reportOutDir)
 	if err != nil {
 		s.audit(r.Context(), actor, actionTaskStart, "scan_task", dsID, "启动扫描任务失败", auditResultFailed, err.Error(), clientIP(r))
 		s.log(r.Context(), port.LevelERROR, "启动扫描任务失败",
@@ -182,8 +183,8 @@ func (s *Server) createBatchTasks(w http.ResponseWriter, r *http.Request, req *c
 		}
 		runnable = append(runnable, id)
 	}
-	// 受理项后台并发执行：任务创建与执行不阻塞本次响应。
-	s.scanSvc.RunBatch(r.Context(), runnable, parallel, "", "")
+	// 受理项后台并发执行：任务创建与执行不阻塞本次响应；完成后自动导出 HTML 报告。
+	s.scanSvc.RunBatch(r.Context(), runnable, parallel, "html", s.reportOutDir)
 	s.audit(r.Context(), actor, actionTaskStart, "scan_task", "",
 		fmt.Sprintf("批量发起扫描任务：受理 %d 个数据源，跳过 %d 个，任务并发数 %d", len(runnable), len(skipped), parallel),
 		auditResultOK, "", clientIP(r))
@@ -322,7 +323,7 @@ func (s *Server) handleRetryTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := currentUser(r.Context()).Username
-	res, rerr := s.scanSvc.RetryFailedTables(r.Context(), t.ID, req.TargetIDs, "", s.reportOutDir)
+	res, rerr := s.scanSvc.RetryFailedTables(r.Context(), t.ID, req.TargetIDs, "html", s.reportOutDir)
 	if rerr != nil {
 		s.audit(r.Context(), actor, actionTaskRetry, "scan_task", t.ID, "重试失败对象失败", auditResultFailed, rerr.Error(), clientIP(r))
 		s.log(r.Context(), port.LevelERROR, "重试失败对象失败",

@@ -99,6 +99,46 @@ func TestCreateDataSource_自动生成标识与实例名称落库(t *testing.T) 
 	if detail.DisplayName != "生产库-核心业务" {
 		t.Fatalf("详情 displayName 不符：%q", detail.DisplayName)
 	}
+	if detail.ConnectionState != "ok" {
+		t.Fatalf("新建即连接测试通过，connectionState 应为 ok，实际 %q", detail.ConnectionState)
+	}
+}
+
+// TestListDataSource_连接状态回显：新建（已测通）后列表 connectionState 为 ok，未验证数据源为 unknown。
+func TestListDataSource_连接状态回显(t *testing.T) {
+	env := newTestEnv(t)
+	env.server.dsSvc = datasource.NewService(
+		env.store,
+		func(port.Dialect) (port.Driver, error) { return pingOKDriver{}, nil },
+		env.cipher, port.AlgAES256GCM, apptesting.NewNopLogger(),
+	)
+	token := env.login(t)
+
+	res, body := doRequest(t, env.handler, http.MethodPost, "/api/v1/datasources", token, map[string]any{
+		"displayName": "dm180", "dialect": "dameng", "host": "10.0.0.5", "port": 5236,
+		"username": "sysdba", "password": "pwd",
+	})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("创建数据源期望 HTTP 200，实际 %d（%s）", res.StatusCode, body)
+	}
+
+	res, body = doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources?page=1&limit=20", token, nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("列表期望 HTTP 200，实际 %d（%s）", res.StatusCode, body)
+	}
+	parsed := decodeResp(t, body)
+	data, ok := parsed.Data.(map[string]any)
+	if !ok {
+		t.Fatalf("列表响应 data 结构非法：%v", parsed.Data)
+	}
+	items, ok := data["items"].([]any)
+	if !ok || len(items) != 1 {
+		t.Fatalf("列表应返回 1 条数据源：%v", data["items"])
+	}
+	item := items[0].(map[string]any)
+	if item["connectionState"] != "ok" {
+		t.Fatalf("列表 connectionState 应为 ok，实际 %v", item["connectionState"])
+	}
 }
 
 // nameOfDataSource 按 id 反查实例标识（先列出再匹配，避免依赖内部 ID 生成规则）。

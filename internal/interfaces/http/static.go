@@ -53,6 +53,16 @@ func (s *Server) serveDiskStatic(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := os.Stat(target)
 	if err != nil {
+		// 动态路由（如 /tasks/<id>/）静态导出时只能预生成占位页，映射到占位页交由前端解析真实 id；
+		// 否则会错误回落到首页 index.html（渲染成总览工作台）。
+		if placeholder := dynamicPagePlaceholder(rel); placeholder != "" {
+			if p, ok := s.safeStaticPath(placeholder); ok {
+				if st, serr := os.Stat(p); serr == nil && !st.IsDir() {
+					http.ServeFile(w, r, p)
+					return
+				}
+			}
+		}
 		// SPA 回落：未知路径交由前端路由处理
 		s.serveIndex(w, r)
 		return
@@ -77,6 +87,22 @@ func (s *Server) serveIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, index)
+}
+
+// dynamicPagePlaceholder 将静态导出无法预生成的动态路由映射到构建期占位页（sample），
+// 浏览器地址保留真实 id，由前端 useParams 解析。
+func dynamicPagePlaceholder(rel string) string {
+	segs := strings.Split(strings.Trim(strings.TrimPrefix(rel, "/"), "/"), "/")
+	if len(segs) == 2 && segs[1] != "" && segs[1] != "sample" {
+		switch segs[0] {
+		case "tasks", "findings", "reports":
+			return path.Join(segs[0], "sample", "index.html")
+		}
+	}
+	if len(segs) == 3 && segs[0] == "datasources" && segs[1] != "" && segs[1] != "sample" && segs[2] == "edit" {
+		return "datasources/sample/edit/index.html"
+	}
+	return ""
 }
 
 // safeStaticPath 解析静态资源路径，阻断目录穿越；越界返回 false。
@@ -120,6 +146,13 @@ func (s *Server) serveEmbeddedStatic(w http.ResponseWriter, r *http.Request) {
 	if idx := path.Join(name, "index.html"); idx != name {
 		if _, err := fs.Stat(s.embeddedFS, idx); err == nil {
 			http.ServeFileFS(w, r, s.embeddedFS, idx)
+			return
+		}
+	}
+	// 动态路由占位页：/tasks/<id>/、/findings/<id>/、/reports/<id>/、/datasources/<id>/edit/
+	if placeholder := dynamicPagePlaceholder(name); placeholder != "" {
+		if _, err := fs.Stat(s.embeddedFS, placeholder); err == nil {
+			http.ServeFileFS(w, r, s.embeddedFS, placeholder)
 			return
 		}
 	}

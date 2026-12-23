@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"dbdlp/internal/application/datasource"
 	"dbdlp/internal/domain/port"
 )
 
@@ -19,7 +18,8 @@ import (
 // importRow 单行导入数据（凭据仅内存瞬时）。
 type importRow struct {
 	Row            int
-	Name           string
+	Name           string // 实例标识（旧模板：显式指定；新模板：留空，由系统生成）
+	DisplayName    string // 实例名称（页面字段，业务可读名）
 	Dialect        string
 	Host           string
 	Port           int
@@ -51,21 +51,22 @@ type importOutcome struct {
 	err string // 非空表示该行失败及中文原因
 }
 
-// 模板列顺序（Excel 表头与 YAML 字段一致）。
+// 模板列顺序（与「新建数据源」页面字段一致，Excel 表头与 YAML 字段共用）。
 var templateColumns = []string{
-	"实例标识", "数据库类型", "主机", "端口", "服务名/库名", "只读账号", "凭据",
-	"完整连接串", "纳入模式", "排除表", "排除字段", "备注",
+	"实例名称", "数据库方言", "主机", "端口", "服务名 / 库名", "只读账号", "只读账号密码",
+	"纳入模式", "排除表", "排除字段",
 }
 
-// 列别名 → 规范列名映射；兼容中文表头与英文字段名两种写法。
+// 列别名 → 规范列名映射；兼容中文表头与英文字段名，以及旧版模板表头（实例标识/数据库类型/凭据等）。
 var columnAliases = map[string]string{
+	"实例名称": "实例名称", "displayname": "实例名称",
 	"实例标识": "实例标识", "名称": "实例标识", "name": "实例标识",
-	"数据库类型": "数据库类型", "类型": "数据库类型", "dialect": "数据库类型",
+	"数据库类型": "数据库类型", "数据库方言": "数据库类型", "类型": "数据库类型", "dialect": "数据库类型",
 	"主机": "主机", "host": "主机",
 	"端口": "端口", "port": "端口",
 	"服务名/库名": "服务名/库名", "服务名": "服务名/库名", "servicename": "服务名/库名", "service_name": "服务名/库名",
 	"只读账号": "只读账号", "账号": "只读账号", "username": "只读账号",
-	"凭据": "凭据", "口令": "凭据", "password": "凭据",
+	"只读账号密码": "凭据", "凭据": "凭据", "口令": "凭据", "password": "凭据",
 	"完整连接串": "完整连接串", "连接串": "完整连接串", "dsn": "完整连接串",
 	"纳入模式": "纳入模式", "includeschemas": "纳入模式", "include_schemas": "纳入模式",
 	"排除表": "排除表", "excludetables": "排除表", "exclude_tables": "排除表",
@@ -196,25 +197,49 @@ func (s *Server) importRows(ctx context.Context, rows []importRow) importResult 
 // importOneRow 处理单行：字段校验 → 名称占用检查 → 连接测试 → 落库。
 func (s *Server) importOneRow(ctx context.Context, row importRow) importOutcome {
 	var out importOutcome
-	in := datasource.AddInput{
-		Name: row.Name, Dialect: row.Dialect, Host: row.Host, Port: row.Port,
-		ServiceName: row.ServiceName, Username: row.Username, Password: row.Password, DSN: row.DSN,
-		IncludeSchemas: row.IncludeSchemas, ExcludeTables: row.ExcludeTables, ExcludeColumns: row.ExcludeColumns,
+	name := strings.TrimSpace(row.Name)
+	displayName := strings.TrimSpace(row.DisplayName)
+	if displayName == "" {
+		// 旧模板只有「实例标识」，直接作为实例名称展示
+		displayName = name
 	}
-	if _, err := s.buildAddInput(in.Name, in.Dialect, in.Host, in.Port, in.ServiceName,
-		in.Username, in.Password, in.DSN, in.IncludeSchemas, in.ExcludeTables, in.ExcludeColumns); err != nil {
-		out.err = err.Error() + "；该行未入库"
+	if displayName == "" {
+		out.err = "实例名称不能为空；该行未入库"
 		return out
 	}
-	existing, gerr := s.store.GetDataSourceByName(ctx, in.Name)
-	if gerr == nil && existing.ID != "" {
-		if existing.DeletedAt != "" {
-			out.err = "实例标识已存在（含已删除记录），请更换名称；该行未入库"
+	if len([]rune(displayName)) > 64 {
+		out.err = "实例名称长度不能超过 64 个字符；该行未入库"
+		return out
+	}
+	if name == "" {
+		// 新模板不填实例标识：与页面一致由系统生成，并按实例名称幂等去重
+		if _, exists := s.findActiveDataSourceByDisplayName(ctx, displayName); exists {
 			return out
 		}
-		// 幂等去重：同名有效记录已存在，跳过不重复写入（计入成功）。
+		genName, gerr := s.generateInstanceName(ctx)
+		if gerr != nil {
+			out.err = "生成实例标识失败；该行未入库"
+			return out
+		}
+		name = genName
+	} else {
+		existing, gerr := s.store.GetDataSourceByName(ctx, name)
+		if gerr == nil && existing.ID != "" {
+			if existing.DeletedAt != "" {
+				out.err = "实例标识已存在（含已删除记录），请更换名称；该行未入库"
+				return out
+			}
+			// 幂等去重：同名有效记录已存在，跳过不重复写入（计入成功）。
+			return out
+		}
+	}
+	in, herr := s.buildAddInput(name, row.Dialect, row.Host, row.Port, row.ServiceName,
+		row.Username, row.Password, row.DSN, row.IncludeSchemas, row.ExcludeTables, row.ExcludeColumns)
+	if herr != nil {
+		out.err = herr.Error() + "；该行未入库"
 		return out
 	}
+	in.DisplayName = displayName
 	if _, err := s.dsSvc.Add(ctx, in); err != nil {
 		if strings.Contains(err.Error(), "连接测试未通过") {
 			out.err = "连接测试未通过：" + err.Error() + "；该行未入库"
@@ -224,4 +249,18 @@ func (s *Server) importOneRow(ctx context.Context, row importRow) importOutcome 
 		return out
 	}
 	return out
+}
+
+// findActiveDataSourceByDisplayName 按实例名称查找未删除数据源（导入幂等去重用）。
+func (s *Server) findActiveDataSourceByDisplayName(ctx context.Context, displayName string) (port.DataSource, bool) {
+	res, err := s.store.ListDataSources(ctx, port.DataSourceFilter{Keyword: displayName, Page: 1, Limit: 100})
+	if err != nil {
+		return port.DataSource{}, false
+	}
+	for _, ds := range res.Items {
+		if displayNameOf(ds) == displayName {
+			return ds, true
+		}
+	}
+	return port.DataSource{}, false
 }

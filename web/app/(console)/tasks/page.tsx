@@ -31,6 +31,7 @@ export default function TasksPage() {
   const dataSourceStore = useDataSourceStore();
   const pushToast = useUIStore((s) => s.pushToast);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
     void store.fetchList({ page: 1 });
@@ -48,17 +49,25 @@ export default function TasksPage() {
   }, [hasRunning]);
 
   const handleSubmit = async () => {
-    const result = await store.submitDraft();
-    if (!result) return;
-    setDialogOpen(false);
-    if (result.taskId) {
-      pushToast('扫描任务已发起，正在执行', 'success');
-      router.push(`/tasks/${result.taskId}`);
-      return;
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await store.submitDraft();
+      if (!result) return;
+      setDialogOpen(false);
+      if (result.taskId) {
+        pushToast('扫描任务已完成，正在打开任务详情', 'success');
+        router.push(`/tasks/${result.taskId}`);
+        return;
+      }
+      // 批量发起：任务后台并发执行，留在列表页轮询观察
+      pushToast(result.message ?? '批量扫描任务已受理', 'success');
+      void store.fetchList();
+      // 批量任务在后台异步创建，稍后再刷新一次确保新任务出现在列表
+      window.setTimeout(() => void store.fetchList(), 1200);
+    } finally {
+      setSubmitting(false);
     }
-    // 批量发起：任务后台并发执行，留在列表页轮询观察
-    pushToast(result.message ?? '批量扫描任务已受理', 'success');
-    void store.fetchList();
   };
 
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
@@ -80,7 +89,13 @@ export default function TasksPage() {
             loading={store.loading}
             onClick={() => void store.fetchList()}
           />
-          <Button size="sm" onClick={() => setDialogOpen(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              store.setDraft({});
+              setDialogOpen(true);
+            }}
+          >
             <Plus size={16} aria-hidden="true" />
             发起扫描
           </Button>
@@ -168,11 +183,14 @@ export default function TasksPage() {
 
       <NewTaskDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          if (submitting) return;
+          setDialogOpen(open);
+        }}
         datasources={dataSourceStore.items}
         draft={store.draft}
-        pending={false}
-        error={store.error}
+        pending={submitting}
+        error={store.submitError}
         onDraftChange={(draft) => store.setDraft(draft)}
         onSubmit={() => void handleSubmit()}
       />

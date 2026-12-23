@@ -64,6 +64,7 @@ func (s *Service) audit(ctx context.Context, action, targetID, detail, result, e
 // AddInput 新增数据源入参（明文仅内存瞬时）。
 type AddInput struct {
 	Name           string
+	DisplayName    string
 	Dialect        string
 	Host           string
 	Port           int
@@ -204,7 +205,7 @@ func (s *Service) encryptAndBuild(in AddInput) (port.DataSource, error) {
 	}
 	now := time.Now().Format("2006-01-02 15:04:05.000")
 	return port.DataSource{
-		ID: application.GenID(), Name: in.Name, Dialect: port.Dialect(in.Dialect),
+		ID: application.GenID(), Name: in.Name, DisplayName: in.DisplayName, Dialect: port.Dialect(in.Dialect),
 		HostEnc: hostEnc, Port: in.Port, ServiceName: in.ServiceName, Username: in.Username,
 		PasswordEnc: passEnc, DSNEnc: dsnEnc, IncludeSchemas: in.IncludeSchemas,
 		ExcludeTables: in.ExcludeTables, ExcludeColumns: in.ExcludeColumns,

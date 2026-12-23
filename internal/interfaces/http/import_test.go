@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"strings"
 	"testing"
 
 	"dbdlp/internal/application/datasource"
@@ -203,6 +204,20 @@ func TestImportPartialSuccess(t *testing.T) {
 	if int(lt) != 2 {
 		t.Fatalf("期望落库 2 条，实际 %v（%s）", page["total"], string(lbody))
 	}
+	items, _ := page["items"].([]any)
+	foundDisplay := false
+	for _, raw := range items {
+		it, _ := raw.(map[string]any)
+		if it["displayName"] == "ORA-PROD-01" {
+			foundDisplay = true
+			if name, _ := it["name"].(string); !strings.HasPrefix(name, "ds-") {
+				t.Fatalf("新模板未填实例标识时应自动生成 ds- 前缀标识：%v", it)
+			}
+		}
+	}
+	if !foundDisplay {
+		t.Fatalf("新模板「实例名称」应写入 displayName：%v", items)
+	}
 }
 
 // TestImportIdempotentSkip 校验重复导入按实例标识幂等去重。
@@ -262,6 +277,51 @@ func TestImportAllFailed(t *testing.T) {
 	}
 }
 
+// TestImportLegacyHeaderCompatible 校验旧版模板表头（实例标识/数据库类型/凭据等）继续可导入。
+func TestImportLegacyHeaderCompatible(t *testing.T) {
+	env := newImportEnv(t)
+	token := env.login(t)
+	legacyHeaders := []string{"实例标识", "数据库类型", "主机", "端口", "服务名/库名", "只读账号", "凭据", "完整连接串", "纳入模式", "排除表", "排除字段", "备注"}
+	f := excelize.NewFile()
+	defer f.Close()
+	const sheet = "数据源"
+	if _, err := f.NewSheet(sheet); err != nil {
+		t.Fatalf("创建工作表失败：%v", err)
+	}
+	f.DeleteSheet("Sheet1")
+	for i, h := range legacyHeaders {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		_ = f.SetCellValue(sheet, cell, h)
+	}
+	row := []any{"LEG-PROD-01", "oracle", "db01.intra", 1521, "ORCL", "ro_scan", "Secret@1", "", "HR", "", "", "旧模板备注"}
+	for i, v := range row {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 2)
+		_ = f.SetCellValue(sheet, cell, v)
+	}
+	var buf bytes.Buffer
+	if err := f.Write(&buf); err != nil {
+		t.Fatalf("生成 Excel 失败：%v", err)
+	}
+	status, body := postMultipart(t, env.handler, "/api/v1/datasources/import", token, "file", "legacy.xlsx", buf.Bytes())
+	if status != http.StatusOK {
+		t.Fatalf("旧模板导入期望 HTTP 200，实际 %d（%s）", status, string(body))
+	}
+	data, _ := decodeResp(t, body).Data.(map[string]any)
+	if succeeded, _ := data["succeeded"].(float64); int(succeeded) != 1 {
+		t.Fatalf("旧模板导入期望 succeeded=1，实际 %v", data)
+	}
+	_, lbody := doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources", token, nil)
+	page, _ := decodeResp(t, lbody).Data.(map[string]any)
+	items, _ := page["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("旧模板导入后期望 1 条记录，实际 %v", page)
+	}
+	item, _ := items[0].(map[string]any)
+	if item["displayName"] != "LEG-PROD-01" || item["name"] != "LEG-PROD-01" {
+		t.Fatalf("旧模板实例标识应写入实例名称并保留实例标识：%v", item)
+	}
+}
+
 // TestImportTemplateDownload 校验 Excel 与 YAML 模板可下载。
 func TestImportTemplateDownload(t *testing.T) {
 	env := newTestEnv(t)
@@ -274,6 +334,57 @@ func TestImportTemplateDownload(t *testing.T) {
 	if len(body) < 4 || string(body[:2]) != "PK" {
 		t.Fatalf("Excel 模板内容不是合法 xlsx（前两字节 %q）", string(body[:min(2, len(body))]))
 	}
+	// 模板同步更新校验：含「填写说明」Sheet，且达梦示例的服务名/库名留空。
+	xf, xerr := excelize.OpenReader(bytes.NewReader(body))
+	if xerr != nil {
+		t.Fatalf("Excel 模板无法解析：%v", xerr)
+	}
+	defer xf.Close()
+	if idx, _ := xf.GetSheetIndex("填写说明"); idx < 0 {
+		t.Fatal("Excel 模板缺少「填写说明」Sheet")
+	}
+	sheetRows, rerr := xf.GetRows("数据源")
+	if rerr != nil || len(sheetRows) < 3 {
+		t.Fatalf("Excel 模板「数据源」Sheet 应含表头与两行示例：%v", rerr)
+	}
+	serviceIdx := -1
+	for i, h := range sheetRows[0] {
+		if normalizeHeader(h) == "服务名/库名" {
+			serviceIdx = i
+		}
+	}
+	if serviceIdx < 0 {
+		t.Fatal("Excel 模板缺少「服务名 / 库名」列")
+	}
+	// 模板表头须与「新建数据源」页面字段标签一致
+	wantHeaders := []string{"实例名称", "数据库方言", "主机", "端口", "服务名 / 库名", "只读账号", "只读账号密码", "纳入模式", "排除表", "排除字段"}
+	if len(sheetRows[0]) != len(wantHeaders) {
+		t.Fatalf("模板表头列数期望 %d，实际 %v", len(wantHeaders), sheetRows[0])
+	}
+	for i, want := range wantHeaders {
+		if sheetRows[0][i] != want {
+			t.Fatalf("模板第 %d 列表头期望「%s」，实际「%s」", i+1, want, sheetRows[0][i])
+		}
+	}
+	damengRow := sheetRows[2]
+	if len(damengRow) <= serviceIdx || strings.TrimSpace(damengRow[serviceIdx]) != "" {
+		t.Fatalf("达梦示例行的服务名/库名应留空：%v", damengRow)
+	}
+	if len(damengRow) < 2 || damengRow[1] != "dameng" {
+		t.Fatalf("第二行示例应为 dameng：%v", damengRow)
+	}
+	helpText := ""
+	if helpRows, herr := xf.GetRows("填写说明"); herr == nil {
+		for _, row := range helpRows {
+			helpText += strings.Join(row, "|") + "\n"
+		}
+	}
+	if !strings.Contains(helpText, "达梦不需要服务名/库名") {
+		t.Fatalf("填写说明未同步达梦无需服务名口径：%s", helpText)
+	}
+	if !strings.Contains(helpText, "实例名称") || !strings.Contains(helpText, "只读账号密码") {
+		t.Fatalf("填写说明未同步页面字段口径：%s", helpText)
+	}
 
 	res, body = doRequest(t, env.handler, http.MethodGet, "/api/v1/datasources/import/template?format=yaml", token, nil)
 	if res.StatusCode != http.StatusOK {
@@ -281,6 +392,9 @@ func TestImportTemplateDownload(t *testing.T) {
 	}
 	if !bytes.Contains(body, []byte("datasources:")) {
 		t.Fatalf("YAML 模板缺少 datasources 列表：%s", string(body))
+	}
+	if !bytes.Contains(body, []byte("不需要")) || !bytes.Contains(body, []byte("数据库方言: dameng")) || !bytes.Contains(body, []byte("只读账号密码")) {
+		t.Fatalf("YAML 模板未同步页面字段与达梦无需服务名口径：%s", string(body))
 	}
 
 	// 模板不得包含任何真实凭据

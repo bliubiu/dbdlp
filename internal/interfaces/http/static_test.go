@@ -77,6 +77,50 @@ func TestStaticServingAndSPAFallback(t *testing.T) {
 	}
 }
 
+// TestStaticDynamicRoutePlaceholder 校验静态导出动态路由（真实 id）命中构建期占位页，而不是回落到首页。
+func TestStaticDynamicRoutePlaceholder(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, content string) {
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+			t.Fatalf("创建目录失败：%v", err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+			t.Fatalf("写入文件失败：%v", err)
+		}
+	}
+	write("index.html", "<html>首页</html>")
+	write("tasks/sample/index.html", "<html>任务详情占位页</html>")
+	write("findings/sample/index.html", "<html>字段明细占位页</html>")
+	write("reports/sample/index.html", "<html>报告预览占位页</html>")
+	write("datasources/sample/edit/index.html", "<html>数据源编辑占位页</html>")
+	env := newStaticEnv(t, dir)
+
+	cases := []struct{ url, want string }{
+		{"/tasks/1798003557900534200-054eed7efaf1/", "任务详情占位页"},
+		{"/tasks/1798003557900534200-054eed7efaf1", "任务详情占位页"},
+		{"/findings/abc123/", "字段明细占位页"},
+		{"/reports/1798003876606154600-94aadbf6cd63/", "报告预览占位页"},
+		{"/datasources/ds-001/edit/", "数据源编辑占位页"},
+	}
+	for _, c := range cases {
+		res, body := doRequest(t, env.handler, http.MethodGet, c.url, "", nil)
+		if res.StatusCode != http.StatusOK || !strings.Contains(string(body), c.want) {
+			t.Fatalf("动态路由 %s 期望命中「%s」，实际 %d：%s", c.url, c.want, res.StatusCode, string(body))
+		}
+	}
+
+	// 静态页与未知路径仍保持原行为
+	res, body := doRequest(t, env.handler, http.MethodGet, "/unknown-route", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "首页") {
+		t.Fatalf("未知路径期望回落首页，实际 %d：%s", res.StatusCode, string(body))
+	}
+	res, body = doRequest(t, env.handler, http.MethodGet, "/reports/sample/", "", nil)
+	if res.StatusCode != http.StatusOK || !strings.Contains(string(body), "报告预览占位页") {
+		t.Fatalf("占位页本身期望直接命中，实际 %d：%s", res.StatusCode, string(body))
+	}
+}
+
 // TestStaticDirMissingReturns404 校验静态目录不存在时返回 404 且不报错。
 func TestStaticDirMissingReturns404(t *testing.T) {
 	env := newStaticEnv(t, filepath.Join(t.TempDir(), "not-exist"))

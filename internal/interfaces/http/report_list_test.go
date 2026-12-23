@@ -24,7 +24,7 @@ func TestListReportsFileMissing(t *testing.T) {
 	}
 	now := port.NowText()
 	artifacts := []port.ReportArtifact{
-		{ID: "art-ok", TaskID: "task-1", Format: "json", FilePath: existing, FileSize: 2, GeneratedBy: "admin", CreatedAt: now, UpdatedAt: now},
+		{ID: "art-ok", TaskID: "task-1", Format: "json", FilePath: existing, FileSize: 0, GeneratedBy: "admin", CreatedAt: now, UpdatedAt: now},
 		{ID: "art-gone", TaskID: "task-1", Format: "excel", FilePath: filepath.Join(dir, "missing.xlsx"), FileSize: 128, GeneratedBy: "admin", CreatedAt: now, UpdatedAt: now},
 	}
 	for _, a := range artifacts {
@@ -56,16 +56,21 @@ func TestListReportsFileMissing(t *testing.T) {
 	byID := map[string]struct {
 		status      string
 		fileMissing bool
+		fileSize    int64
 	}{}
 	for _, item := range payload.Data.Items {
 		byID[item.ID] = struct {
 			status      string
 			fileMissing bool
-		}{item.Status, item.FileMissing}
+			fileSize    int64
+		}{item.Status, item.FileMissing, item.FileSize}
 	}
 	ok, exists := byID["art-ok"]
 	if !exists || ok.fileMissing || ok.status != "done" {
 		t.Fatalf("文件存在的记录应为 done 且 fileMissing=false，实际 %+v", ok)
+	}
+	if ok.fileSize != 2 {
+		t.Fatalf("历史记录 fileSize=0 时应以磁盘实际大小 2 兜底，实际 %d", ok.fileSize)
 	}
 	gone, exists := byID["art-gone"]
 	if !exists || !gone.fileMissing || gone.status != "failed" {

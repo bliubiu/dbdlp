@@ -8,8 +8,9 @@
  */
 
 import * as React from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, Info, ListChecks, ClipboardCheck } from 'lucide-react';
+import { usePathId } from '@/lib/route';
 import { useFindingDetailStore } from '@/stores/useFindingDetailStore';
 import { Alert, Skeleton } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
@@ -24,16 +25,24 @@ import {
 } from '@/components/business/finding-detail';
 
 export function FindingDetailPage() {
-  const params = useParams<{ id: string }>();
+  const { id, resolved } = usePathId(0);
   const router = useRouter();
-  const id = typeof params?.id === 'string' ? params.id : '';
   const store = useFindingDetailStore();
 
   React.useEffect(() => {
-    if (!id) return;
+    if (!resolved || !id) return;
     void store.load(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [resolved, id]);
+
+  if (!resolved) {
+    return (
+      <div className="flex flex-col gap-[var(--space-3)]">
+        <Skeleton className="h-[110px] w-full" />
+        <Skeleton className="h-[240px] w-full" />
+      </div>
+    );
+  }
 
   if (!id) {
     return (

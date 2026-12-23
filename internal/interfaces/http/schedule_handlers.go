@@ -207,7 +207,7 @@ func (s *Server) handleRunSchedule(w http.ResponseWriter, r *http.Request) {
 		plan.NextRunAt = next.Format("2006-01-02 15:04:05")
 		_ = s.store.UpdateSchedule(r.Context(), plan)
 	}
-	s.scanSvc.RunBatch(r.Context(), plan.DataSourceIDs, plan.Parallel, "", "")
+	s.scanSvc.RunBatch(r.Context(), plan.DataSourceIDs, plan.Parallel, "html", s.reportOutDir)
 	s.audit(r.Context(), currentUser(r.Context()).Username, "schedule.run", "scan_schedule", id,
 		"手动触发扫描计划 "+plan.Name, auditResultOK, "", clientIP(r))
 	writeData(w, map[string]any{"triggered": id, "dataSourceCount": len(plan.DataSourceIDs)})
