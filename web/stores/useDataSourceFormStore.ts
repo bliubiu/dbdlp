@@ -179,15 +179,18 @@ export const useDataSourceFormStore = create<DataSourceFormState>((set, get) => 
       serviceName: values.serviceName.trim(),
       username: values.username.trim(),
       password: values.password,
-      includeSchemas: values.includeSchemas,
+      // 后端契约：三个范围为逗号分隔 string（ContainsToken 按 , 切分），非数组
+      includeSchemas: values.includeSchemas.join(','),
       excludeTables: values.excludeTables
         .split(/[\n,]/)
         .map((s) => s.trim())
-        .filter(Boolean),
+        .filter(Boolean)
+        .join(','),
       excludeColumns: values.excludeColumns
         .split(/[\n,]/)
         .map((s) => s.trim())
-        .filter(Boolean),
+        .filter(Boolean)
+        .join(','),
     };
 
     try {

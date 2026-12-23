@@ -95,9 +95,10 @@ export interface DataSource {
   username: string;
   /** 恒为 "******"，前端不得回显 */
   password: string;
-  includeSchemas: string[];
-  excludeTables: string[];
-  excludeColumns: string[];
+  /** 逗号分隔串（后端契约：string，按 , 切分 token） */
+  includeSchemas: string;
+  excludeTables: string;
+  excludeColumns: string;
   connectionState: ConnectionState;
   lastTestAt?: string;
   lastScanAt?: string;
@@ -112,9 +113,10 @@ export interface DataSourceInput {
   serviceName: string;
   username: string;
   password: string;
-  includeSchemas?: string[];
-  excludeTables?: string[];
-  excludeColumns?: string[];
+  /** 逗号分隔串（后端按 , 切分 token；留空=全部非系统模式） */
+  includeSchemas?: string;
+  excludeTables?: string;
+  excludeColumns?: string;
 }
 
 /** POST /api/v1/datasources 响应 data */

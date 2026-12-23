@@ -15,6 +15,7 @@
 
 ### 🐛 Bug Fixes 问题修复
 
+- 【数据源表单】修复新建/编辑数据源必报「请求体不是合法的 JSON」：前端把 `includeSchemas`/`excludeTables`/`excludeColumns` 以字符串数组提交，而后端契约是逗号分隔的 `string`（`ContainsToken` 按 `,` 切分 token），Go 反序列化数组到 string 字段直接失败。前端类型定义（`DataSource`/`DataSourceInput`）对齐为 `string`，提交时 `join(',')`、详情回填时 `split(',')`；编辑回填原先把 string 当数组调用 `.join` 的隐患一并消除。
 - 【任务查询】`GetTask` 将可空列 `low_peak_window` 直接 `Scan` 进 `string`，NULL 行报错导致任务详情读取失败；改用 `sql.NullString` 承接。
 
 ### 📚 Docs 文档更新

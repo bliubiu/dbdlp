@@ -36,6 +36,14 @@ import {
 
 const STEPS = ['连接信息', '扫描范围', '确认提交'];
 
+/** 后端逗号分隔范围串 → 去空白条目数组 */
+function splitScope(value?: string): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 export function DataSourceFormPage({ id }: { id?: string }) {
   const router = useRouter();
   const store = useDataSourceFormStore();
@@ -61,9 +69,10 @@ export function DataSourceFormPage({ id }: { id?: string }) {
           serviceName: detail.serviceName,
           username: detail.username,
           password: '',
-          includeSchemas: detail.includeSchemas ?? [],
-          excludeTables: (detail.excludeTables ?? []).join('\n'),
-          excludeColumns: (detail.excludeColumns ?? []).join('\n'),
+          // 后端详情契约：三个范围为逗号分隔 string
+          includeSchemas: splitScope(detail.includeSchemas),
+          excludeTables: splitScope(detail.excludeTables).join('\n'),
+          excludeColumns: splitScope(detail.excludeColumns).join('\n'),
         });
       } catch {
         if (!cancelled) {
