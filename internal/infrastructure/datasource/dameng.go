@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"net"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -39,14 +38,11 @@ func (d *damengDriver) Connect(ctx context.Context, src port.DataSourceConfig) (
 	return rc, nil
 }
 
-// damengDSN 构造达梦连接串：不使用服务名/库名（服务名也不拼作 schema 参数），口令做 URL 转义。
+// damengDSN 构造达梦连接串：不使用服务名/库名（服务名也不拼作 schema 参数）。
+// 注意：chunanyong/dm 的 parseDSN 按最后一个 @ 与第一个 : 切分账号口令，不做 URL 解码，
+// 因此账号/口令必须原样拼接；若做 URL 转义，含 # 等字符的口令会以 %23 形式发送导致 -2501 登录失败。
 func damengDSN(src port.DataSourceConfig) string {
-	u := &url.URL{
-		Scheme: "dm",
-		User:   url.UserPassword(src.Username, src.Password),
-		Host:   net.JoinHostPort(src.Host, strconv.Itoa(src.Port)),
-	}
-	return u.String()
+	return fmt.Sprintf("dm://%s:%s@%s", src.Username, src.Password, net.JoinHostPort(src.Host, strconv.Itoa(src.Port)))
 }
 
 func (d *damengDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {
