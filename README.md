@@ -74,13 +74,23 @@ go test ./...
 
 ## 仓库与协作
 
-本仓库同时托管在 GitHub 与 Gitee，本地 `origin` 已配置双推送地址，`git push` 一次推送两端：
+本仓库同时托管在 GitHub 与 Gitee。**Issue 与 Pull Request 统一在 Gitee 进行，代码与分支同时推送到两个仓库**：
+
+| 用途 | 地址 |
+|---|---|
+| 主协作入口（Issue / PR） | https://gitee.com/bliub/dbdlp |
+| 镜像仓库 | https://github.com/bliubiu/dbdlp |
+
+本地 `origin` 已配置双推送地址，常用命令：
 
 ```sh
-git push                  # 同时推送 GitHub 与 Gitee
-git push gitee main       # 仅推送 Gitee
-git pull                  # 仍从 GitHub 拉取
+git push                        # origin 双推：GitHub + Gitee
+git push -u origin feat/xxx     # 特性分支同样双推（Gitee 端用于发起 PR）
+git pull gitee main             # 在 Gitee 合并 PR 后，先拉取 Gitee 的 main
+git push origin main            # 再把 main 同步到 GitHub 与 Gitee
 ```
+
+日常流程：Gitee 提 Issue → 本地切分支（`feat/xxx`、`fix/xxx`）→ 提交并推送分支 → Gitee 发起 Pull Request（关联 `Closes #编号`）→ 合并后按上述命令同步 `main`。Issue 与 PR 模板位于 `.gitee/`。
 
 ## 文档索引
 
