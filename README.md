@@ -2,7 +2,7 @@
 
 只读模式的数据库敏感数据扫描与识别工具（CLI / Web 控制台），不侵入业务库，构建「采集 → 识别 → 台账 → 报告」的合规闭环。
 
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8)](https://go.dev) [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org) [![Version](https://img.shields.io/badge/version-2026.12.24.6-blue)](CHANGELOG.md)
+[![Go](https://img.shields.io/badge/Go-1.26-00ADD8)](https://go.dev) [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org) [![Version](https://img.shields.io/badge/version-2026.12.25.2-blue)](CHANGELOG.md)
 
 仓库：GitHub [bliubiu/dbdlp](https://github.com/bliubiu/dbdlp) ｜ Gitee [bliub/dbdlp](https://gitee.com/bliub/dbdlp)
 
@@ -111,7 +111,7 @@ git push origin main            # 再把 main 同步到 GitHub 与 Gitee
 | [docs/13-项目质量审查报告.md](docs/13-项目质量审查报告.md) | 项目质量审查 |
 | [docs/14-数据集金标准与端到端校验指南.md](docs/14-数据集金标准与端到端校验指南.md) | 金标准与可机读验收 |
 
-版本历史见 [CHANGELOG.md](CHANGELOG.md)（CalVer：`YYYY.MMDD.MICRO`，当前版本 `2026.12.24.6` / SemVer `0.8.16`）。
+版本历史见 [CHANGELOG.md](CHANGELOG.md)（CalVer：`YYYY.MMDD.MICRO`，当前版本 `2026.12.25.2` / SemVer `0.8.17`）。
 
 ## 安全与合规约束
 

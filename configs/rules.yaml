@@ -1,7 +1,7 @@
 # dbdlp 自定义敏感识别规则（docs/02 §6.3）
 #
 # 说明：
-#   - 本文件是「规则数据」，不是运行参数；路径由 dbdlp.toml 的 [engine].rules_file 指定。
+#   - 本文件是「规则数据」，不是运行参数，仅作规则导入/导出物料载体；运行期规则以数据库 rule_definition 表为唯一真源，修改本文件后需经控制台「规则管理 → 导入物料」合并进数据库才生效。
 #   - 与内置规则同构合并：rule_id 与内置重名时视为「覆盖内置定义」；本文件内 rule_id 重复则拒绝启动。
 #   - 禁用不等于删除：enabled: false 或列入 globals.disabled_rules 的规则仍保留在规则快照中。
 #   - verifier 必须是已注册校验器（id_card_checksum / luhn / mobile_segment / email_format /
