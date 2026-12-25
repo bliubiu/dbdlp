@@ -146,6 +146,10 @@ func (a *aggregator) classifyRisk(f port.ColumnFinding, threshold float64) port.
 		return port.RiskMedium
 	case f.StorageForm == "hash" || f.StorageForm == "encrypted":
 		return port.RiskMediumLow
+	case f.VerifyPassed && plaintext && !hasHigh && !hasMeta && f.HitRatio < eff:
+		// 弱格式类（邮编/域名/IP 等）校验通过但列名不吻合且命中率低于规则阈值：
+		// 低占比命中视为噪声，降为待复核，避免版本号/配置键/时长串误判为敏感字段。
+		return port.RiskPendingReview
 	case f.VerifyPassed && plaintext:
 		return port.RiskMediumLow
 	case len(f.SensitiveTypes) > 0 && !f.VerifyPassed && hasMeta:

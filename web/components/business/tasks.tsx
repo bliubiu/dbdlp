@@ -18,7 +18,6 @@ import {
   CircleX,
   Clock,
   Database,
-  Ellipsis,
   GitBranch,
   ListFilter,
   LoaderCircle,
@@ -26,6 +25,8 @@ import {
   RefreshCw,
   ScanSearch,
   Search,
+  Table2,
+  Trash,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -40,10 +41,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  HintTooltip,
   Select,
   SelectContent,
   SelectItem,
@@ -164,10 +162,12 @@ export function TaskTable({
   items,
   loading,
   onRefresh,
+  onDelete,
 }: {
   items: ScanTask[];
   loading?: boolean;
   onRefresh: () => void;
+  onDelete: (item: ScanTask) => void;
 }) {
   const columns = React.useMemo(
     () => [
@@ -228,39 +228,42 @@ export function TaskTable({
       columnHelper.display({
         id: 'actions',
         header: '操作',
-        cell: ({ row }) => (
-          <div className="flex items-center justify-end gap-[var(--space-1)]">
-            <Button variant="ghost" size="icon" asChild aria-label={`查看任务 ${row.original.id} 详情`}>
-              <Link href={`/tasks/${row.original.id}`}>
-                <ScanSearch size={16} aria-hidden="true" />
-              </Link>
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+        cell: ({ row }) => {
+          const running = row.original.status === 'running' || row.original.status === 'pending';
+          return (
+            <div className="flex items-center justify-end gap-[var(--space-1)]">
+              <HintTooltip content="查看任务详情">
+                <Button variant="ghost" size="icon" asChild aria-label={`查看任务 ${row.original.id} 详情`}>
+                  <Link href={`/tasks/${row.original.id}`}>
+                    <ScanSearch size={16} aria-hidden="true" />
+                  </Link>
+                </Button>
+              </HintTooltip>
+              <HintTooltip content="查看该任务台账">
+                <Button variant="ghost" size="icon" asChild aria-label={`查看任务 ${row.original.id} 的台账`}>
+                  <Link href={`/findings?taskId=${encodeURIComponent(row.original.id)}`}>
+                    <Table2 size={16} aria-hidden="true" />
+                  </Link>
+                </Button>
+              </HintTooltip>
+              <HintTooltip content={running ? '任务运行中，暂停或结束后可删除' : '删除任务及其产出'}>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`任务 ${row.original.id} 的更多操作`}
+                  disabled={running}
+                  onClick={() => onDelete(row.original)}
+                  aria-label={`删除任务 ${row.original.id}`}
+                  className="text-[var(--danger)]"
                 >
-                  <Ellipsis size={16} aria-hidden="true" />
+                  <Trash size={16} aria-hidden="true" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link href={`/tasks/${row.original.id}`}>查看任务详情</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link href={`/findings?taskId=${encodeURIComponent(row.original.id)}`}>
-                    查看该任务台账
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
+              </HintTooltip>
+            </div>
+          );
+        },
       }),
     ],
-    [],
+    [onDelete],
   );
 
   const table = useReactTable({
@@ -729,6 +732,51 @@ export function TaskRefreshButton({ loading, onClick }: { loading: boolean; onCl
       <RefreshCw size={16} aria-hidden="true" />
       刷新
     </Button>
+  );
+}
+
+/** 删除任务二次确认对话框（危险操作） */
+export function TaskDeleteDialog({
+  open,
+  onOpenChange,
+  target,
+  onConfirm,
+  pending,
+  error,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  target: ScanTask | null;
+  onConfirm: () => void;
+  pending: boolean;
+  error: string | null;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>确认删除扫描任务</DialogTitle>
+          <DialogDescription>
+            将删除任务「{target?.id ?? ''}」及其产出：元数据、字段台账、命中明细、复核记录、断点与已生成的报告文件。
+            该操作不可恢复；运行中的任务需先暂停或等待结束后再删除。
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <p role="alert" className="mb-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--danger)]">
+            {error}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
+            取消
+          </Button>
+          <Button variant="destructive" onClick={onConfirm} loading={pending}>
+            <Trash size={16} aria-hidden="true" />
+            确认删除
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

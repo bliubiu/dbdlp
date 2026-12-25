@@ -268,7 +268,7 @@ export type RiskLevel =
   | 'pending_review';
 
 /** 复核状态 */
-export type ReviewStatus = 'pending' | 'confirmed' | 'false_positive' | 'ignored';
+export type ReviewStatus = 'pending' | 'pending_review' | 'confirmed' | 'false_positive';
 
 /** 存储形态 */
 export type StorageForm = 'plaintext' | 'encrypted' | 'hash' | 'masked';
@@ -311,7 +311,7 @@ export interface HitRecord {
 }
 
 /** 复核结论 */
-export type ReviewConclusion = 'confirmed' | 'false_positive' | 'ignored' | 'pending';
+export type ReviewConclusion = 'confirmed' | 'false_positive' | 'pending';
 
 /** POST /api/v1/reviews 请求体 */
 export interface ReviewInput {

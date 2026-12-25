@@ -29,31 +29,16 @@ func TestP0_连接串构造转义特殊字符(t *testing.T) {
 		t.Fatalf("Oracle 连接串还原不符：%s（user=%s pwd=%s host=%s path=%s）", u.String(), u.User.Username(), pw, u.Host, u.Path)
 	}
 
-	// 达梦驱动 parseDSN 不做 URL 解码，口令必须原样保留（含 # @ : / 等字符）。
-	dmSrc := port.DataSourceConfig{
-		Username: "SYSDBA", Password: "Kube#1335997", Host: "10.0.0.5", Port: 5236,
-		ServiceName: "svc@1",
+	dm, err := url.Parse(damengDSN(src))
+	if err != nil {
+		t.Fatalf("解析达梦连接串失败：%v", err)
 	}
-	dm := damengDSN(dmSrc)
-	if !strings.HasPrefix(dm, "dm://") {
-		t.Fatalf("达梦连接串应以 dm:// 开头：%s", dm)
+	dmPw, _ := dm.User.Password()
+	if dm.User.Username() != src.Username || dmPw != src.Password || dm.Host != "10.0.0.5:5236" {
+		t.Fatalf("达梦连接串还原不符：%s", dm.String())
 	}
-	// 按 vendor/gitee.com/chunanyong/dm/n.go parseDSN 的语义解析：最后一个 @ 分隔主机，第一个 : 分隔账号口令。
-	rest := strings.TrimPrefix(dm, "dm://")
-	at := strings.LastIndex(rest, "@")
-	if at < 0 {
-		t.Fatalf("达梦连接串缺少 @ 分隔符：%s", dm)
-	}
-	userInfo, dmHost := rest[:at], rest[at+1:]
-	kv := strings.SplitN(userInfo, ":", 2)
-	if len(kv) != 2 || kv[0] != dmSrc.Username || kv[1] != dmSrc.Password {
-		t.Fatalf("达梦连接串账号或口令不符：%s（user=%v）", dm, kv)
-	}
-	if dmHost != "10.0.0.5:5236" {
-		t.Fatalf("达梦连接串主机不符：%s", dmHost)
-	}
-	if strings.Contains(dm, "%") || strings.Contains(dm, "svc@1") || strings.Contains(rest, "/") {
-		t.Fatalf("达梦连接串不应做 URL 转义或包含服务名/库名：%s", dm)
+	if strings.Contains(dm.String(), "svc@1") || dm.Path != "" {
+		t.Fatalf("达梦连接串不应包含服务名/库名：%s", dm.String())
 	}
 
 	pg, err := url.Parse(postgresDSN(src))

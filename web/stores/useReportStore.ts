@@ -7,7 +7,7 @@
  */
 
 import { create } from 'zustand';
-import { downloadReport, generateReport, listReports } from '@/services/system';
+import { deleteReport, downloadReport, generateReport, listReports } from '@/services/system';
 import { ApiError } from '@/services/http';
 import type { ReportArtifact, ReportFormat } from '@/types/api';
 
@@ -28,6 +28,7 @@ interface ReportState {
   fetchList: (query?: { taskId?: string; page?: number; limit?: number }) => Promise<void>;
   generate: (taskId: string, formats: ReportFormat[]) => Promise<boolean>;
   download: (id: string, fileName: string) => Promise<void>;
+  removeOne: (id: string) => Promise<string | null>;
   setPage: (page: number) => void;
   clearNotice: () => void;
 }
@@ -110,6 +111,19 @@ export const useReportStore = create<ReportState>((set, get) => ({
     } catch (error) {
       const message = error instanceof ApiError ? error.message : '报告下载失败，请稍后重试';
       set({ downloadingId: null, notice: message });
+    }
+  },
+
+  removeOne: async (id) => {
+    try {
+      await deleteReport(id);
+      set({
+        items: get().items.filter((item) => item.id !== id),
+        total: Math.max(0, get().total - 1),
+      });
+      return null;
+    } catch (error) {
+      return error instanceof ApiError ? error.message : '删除失败，请稍后重试';
     }
   },
 

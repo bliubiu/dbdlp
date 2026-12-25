@@ -17,11 +17,12 @@ import { Alert } from '@/components/ui/primitives';
 import {
   GenerateReportDialog,
   ReportCompareCard,
+  ReportDeleteDialog,
   ReportMaskingHint,
   ReportTable,
 } from '@/components/business/reports';
 import { PageHeader } from '@/components/shell/PageHeader';
-import type { ReportFormat } from '@/types/api';
+import type { ReportArtifact, ReportFormat } from '@/types/api';
 
 export default function ReportsPage() {
   const router = useRouter();
@@ -31,6 +32,9 @@ export default function ReportsPage() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [taskId, setTaskId] = React.useState('');
   const [formats, setFormats] = React.useState<ReportFormat[]>(['excel', 'html']);
+  const [deleteTarget, setDeleteTarget] = React.useState<ReportArtifact | null>(null);
+  const [deletePending, setDeletePending] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     void store.fetchList({ page: 1 });
@@ -49,6 +53,20 @@ export default function ReportsPage() {
   const handleDownload = (item: { id: string; format: string }) => {
     const ext = item.format === 'excel' ? 'xlsx' : item.format === 'json' ? 'json' : 'html';
     void store.download(item.id, `敏感数据扫描报告-${item.id}.${ext}`);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletePending(true);
+    setDeleteError(null);
+    const error = await store.removeOne(deleteTarget.id);
+    setDeletePending(false);
+    if (error) {
+      setDeleteError(error);
+      return;
+    }
+    pushToast(`报告「${deleteTarget.id}」已删除`, 'success');
+    setDeleteTarget(null);
   };
 
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
@@ -96,6 +114,10 @@ export default function ReportsPage() {
         downloadingId={store.downloadingId}
         onDownload={handleDownload}
         onPreview={(item) => router.push(`/reports/${item.id}`)}
+        onDelete={(item) => {
+          setDeleteTarget(item);
+          setDeleteError(null);
+        }}
       />
 
       <ReportCompareCard tasks={taskStore.items} />
@@ -144,6 +166,20 @@ export default function ReportsPage() {
         onTaskIdChange={setTaskId}
         onFormatsChange={setFormats}
         onSubmit={() => void handleGenerate()}
+      />
+
+      <ReportDeleteDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        target={deleteTarget}
+        onConfirm={() => void handleDelete()}
+        pending={deletePending}
+        error={deleteError}
       />
     </div>
   );

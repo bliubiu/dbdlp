@@ -7,7 +7,7 @@
  */
 
 import { create } from 'zustand';
-import { createTask, listTasks, type TaskQuery } from '@/services/tasks';
+import { createTask, deleteTask, listTasks, type TaskQuery } from '@/services/tasks';
 import { ApiError } from '@/services/http';
 import { isTerminalStatus } from '@/lib/format';
 import type { ScanTask, TaskCreateResult } from '@/types/api';
@@ -49,6 +49,7 @@ interface TaskState {
   setDraft: (draft: Partial<TaskState['draft']>) => void;
   resetDraftSelection: () => void;
   submitDraft: () => Promise<SubmitResult | null>;
+  removeOne: (id: string) => Promise<string | null>;
   startPolling: (taskId: string) => void;
   stopPolling: () => void;
 }
@@ -138,6 +139,20 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       const message = error instanceof ApiError ? error.message : '任务发起失败，请稍后重试';
       set({ submitError: message });
       return null;
+    }
+  },
+
+  removeOne: async (id) => {
+    try {
+      await deleteTask(id);
+      set({
+        items: get().items.filter((item) => item.id !== id),
+        total: Math.max(0, get().total - 1),
+      });
+      return null;
+    } catch (error) {
+      // 原样回显后端中文 message（如「任务正在运行，请先暂停或等待任务结束后再删除」）
+      return error instanceof ApiError ? error.message : '删除失败，请稍后重试';
     }
   },
 

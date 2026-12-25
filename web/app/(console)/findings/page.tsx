@@ -157,8 +157,22 @@ export default function FindingsPage() {
           loading={store.loading}
           onToggle={store.toggleSelected}
           onToggleAll={handleToggleAll}
-          onSort={(column) => store.toggleSort(column)}
+          onSort={(column) => {
+            store.toggleSort(column);
+            const next = useFindingStore.getState();
+            void store.fetchList({ page: 1, sort: next.sort, order: next.order });
+          }}
           onOpenDetail={(id) => router.push(`/findings/${id}`)}
+          onReview={(id, conclusion) => {
+            void store.reviewOne(id, conclusion).then((error) => {
+              if (error) {
+                pushToast(`复核提交失败：${error}`, 'error');
+                return;
+              }
+              pushToast('复核结论已提交，复核状态已更新', 'success');
+              void store.fetchList();
+            });
+          }}
         />
 
         {/* 分页 */}

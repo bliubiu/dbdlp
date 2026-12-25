@@ -224,6 +224,17 @@ func (s *Server) enrichTaskDetailView(ctx context.Context, taskID string, v Task
 	v.Summary.DoneTables = done
 	v.Summary.FailedTables = failed
 	v.Summary.FailedObjects = objects
+	// 运行中任务 summary 尚未落盘（计数为 0）：用已落库元数据补齐总表/总列，
+	// 避免详情页出现「已扫描 2 / 0、总表数 0」这类失真展示。
+	stats, serr := s.store.CountTaskProgress(ctx, taskID)
+	if serr == nil {
+		if v.Summary.TotalTables <= 0 {
+			v.Summary.TotalTables = stats.Tables
+		}
+		if v.Summary.TotalColumns <= 0 {
+			v.Summary.TotalColumns = stats.Columns
+		}
+	}
 	return v
 }
 
@@ -277,6 +288,28 @@ func newFindingViews(items []port.ColumnFinding, names map[string]string) []Find
 	out := make([]FindingView, 0, len(items))
 	for _, f := range items {
 		out = append(out, newFindingView(f, names))
+	}
+	return out
+}
+
+// ReviewRecordView 复核记录对外视图（camelCase，与前端契约一致）。
+type ReviewRecordView struct {
+	ID         string `json:"id"`
+	FindingID  string `json:"findingId"`
+	Reviewer   string `json:"reviewer"`
+	Conclusion string `json:"conclusion"`
+	Comment    string `json:"comment"`
+	ReviewedAt string `json:"reviewedAt"`
+}
+
+// newReviewRecordViews 批量构造复核记录视图。
+func newReviewRecordViews(items []port.ReviewRecord) []ReviewRecordView {
+	out := make([]ReviewRecordView, 0, len(items))
+	for _, r := range items {
+		out = append(out, ReviewRecordView{
+			ID: r.ID, FindingID: r.FindingID, Reviewer: r.Reviewer,
+			Conclusion: r.Conclusion, Comment: r.Comment, ReviewedAt: r.ReviewedAt,
+		})
 	}
 	return out
 }

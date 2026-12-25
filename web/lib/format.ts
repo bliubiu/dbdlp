@@ -120,16 +120,15 @@ export const STORAGE_FORM_LABEL: Record<StorageForm, string> = {
 
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
   pending: '待复核',
+  pending_review: '待复核',
   confirmed: '确认敏感',
   false_positive: '误报',
-  ignored: '已忽略',
 };
 
 export const REVIEW_CONCLUSION_LABEL: Record<ReviewConclusion, string> = {
   pending: '待确认',
   confirmed: '确认敏感',
   false_positive: '误报',
-  ignored: '忽略',
 };
 
 /** 任务六态中文标签（§4.5；键为后端 port.TaskStatus 枚举值） */

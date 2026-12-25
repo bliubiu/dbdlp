@@ -248,6 +248,16 @@ func (s *Service) scanTable(ctx context.Context, driver port.Driver, conn port.R
 		if aerr != nil {
 			return tbl, cols, nil, fmt.Sprintf("聚合失败：%v", aerr)
 		}
+		// 真实敏感列的值格式一致、命中率应接近 100%；低于入账下限的零星命中视为列内噪声。
+		if !reportableFinding(f) {
+			s.log(ctx, port.LevelDEBUG, "字段命中率低于入账下限，不计入敏感台账",
+				port.Field{Key: "任务", Value: taskID},
+				port.Field{Key: "模式", Value: c.SchemaName},
+				port.Field{Key: "表", Value: c.TableName},
+				port.Field{Key: "字段", Value: c.ColumnName},
+				port.Field{Key: "命中率", Value: fmt.Sprintf("%.2f", f.HitRatio)})
+			continue
+		}
 		f.TaskID = taskID
 		f.DataSourceID = dataSourceID
 		findings = append(findings, f)
@@ -261,6 +271,15 @@ func (s *Service) scanTable(ctx context.Context, driver port.Driver, conn port.R
 			port.Field{Key: "命中率", Value: fmt.Sprintf("%.2f", f.HitRatio)})
 	}
 	return tbl, cols, findings, ""
+}
+
+// minFindingHitRatio 字段级入账命中率下限：真实敏感列的值格式一致，命中率应接近 100%；
+// 低于 95% 的零星命中视为列内噪声，不进入敏感字段台账（2026-12-24 口径）。
+const minFindingHitRatio = 0.95
+
+// reportableFinding 判断字段聚合结果是否达到入账命中率下限。
+func reportableFinding(f port.ColumnFinding) bool {
+	return f.HitRatio >= minFindingHitRatio
 }
 
 // filterColumnsByTable 取出属于指定表的字段。

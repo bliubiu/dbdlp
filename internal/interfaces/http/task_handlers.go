@@ -4,13 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"dbdlp/internal/application/scan"
 	"dbdlp/internal/domain/port"
 )
 
-// 本文件实现扫描任务端点：列表、创建、详情、进度、暂停、恢复、重试。
+// 本文件实现扫描任务端点：列表、创建、详情、进度、暂停、恢复、重试、删除。
 
 // createTaskRequest 新建扫描任务请求体。
 // dataSourceId：单数据源（同步执行，返回 taskId）；
@@ -247,9 +248,11 @@ func (s *Server) handleTaskProgress(w http.ResponseWriter, r *http.Request) {
 	if totalColumns <= 0 {
 		totalColumns = stats.Columns
 	}
+	// 已完成表数取真实 done 断点数，不能用元数据表数代替（否则运行中进度虚高）。
+	doneTables := stats.CheckpointsDone
 	writeData(w, map[string]any{
 		"status":       view.Status,
-		"doneTables":   minInt(stats.Tables, totalTables),
+		"doneTables":   minInt(doneTables, totalTables),
 		"totalTables":  totalTables,
 		"doneColumns":  minInt(stats.Columns, totalColumns),
 		"totalColumns": totalColumns,
@@ -372,6 +375,49 @@ func (s *Server) handleRetryTask(w http.ResponseWriter, r *http.Request) {
 		"remaining":   res.Remaining,
 		"status":      string(res.Status),
 	})
+}
+
+// handleDeleteTask 删除扫描任务及其产出（元数据、字段台账、断点、报告记录与文件）；
+// 运行中的任务拒绝删除，需先暂停或等待结束。
+func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request) {
+	t, err := s.mustTask(r)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	actor := currentUser(r.Context()).Username
+	if t.Status == port.TaskStatusRunning || t.Status == port.TaskStatusPending {
+		s.audit(r.Context(), actor, actionTaskDelete, "scan_task", t.ID,
+			"删除被拒绝：任务正在运行", auditResultFailed, "", clientIP(r))
+		writeAPIError(w, errTaskConflict(fmt.Sprintf("任务当前状态为 %s，请先暂停或等待任务结束后再删除", t.Status)))
+		return
+	}
+	files, derr := s.store.DeleteTask(r.Context(), t.ID)
+	if derr != nil {
+		s.audit(r.Context(), actor, actionTaskDelete, "scan_task", t.ID,
+			"删除扫描任务失败", auditResultFailed, derr.Error(), clientIP(r))
+		s.log(r.Context(), port.LevelERROR, "删除扫描任务失败",
+			port.Field{Key: "任务", Value: t.ID},
+			port.Field{Key: "操作者", Value: actor},
+			port.Field{Key: "原因", Value: derr.Error()})
+		writeAPIError(w, errInternal("删除扫描任务失败，请稍后重试"))
+		return
+	}
+	for _, path := range files {
+		if rerr := os.Remove(path); rerr != nil && !os.IsNotExist(rerr) {
+			s.log(r.Context(), port.LevelWARN, "清理任务报告文件失败",
+				port.Field{Key: "任务", Value: t.ID},
+				port.Field{Key: "文件", Value: path},
+				port.Field{Key: "原因", Value: rerr.Error()})
+		}
+	}
+	s.audit(r.Context(), actor, actionTaskDelete, "scan_task", t.ID,
+		fmt.Sprintf("删除扫描任务及其产出，清理报告文件 %d 个", len(files)), auditResultOK, "", clientIP(r))
+	s.log(r.Context(), port.LevelINFO, "删除扫描任务",
+		port.Field{Key: "任务", Value: t.ID},
+		port.Field{Key: "操作者", Value: actor},
+		port.Field{Key: "清理报告文件数", Value: fmt.Sprintf("%d", len(files))})
+	writeData(w, map[string]any{})
 }
 
 // retryErrorOf 把应用层错误映射为业务错误码：状态冲突 3001、无失败表/对象不存在 1004、其余 5000。

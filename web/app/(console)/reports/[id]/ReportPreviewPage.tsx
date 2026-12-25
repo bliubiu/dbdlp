@@ -3,27 +3,17 @@
 /**
  * dbdlp 控制台 · P10 报告预览（客户端部分）
  *
- * 报告居中（--container-report），左侧章节锚点 + 右侧正文；
- * 章节顺序对齐 HTML 审计报告八章节结构。
+ * 预览直接展示服务端生成的报告产物原文（HTML），保证与下载文件内容一致；
+ * 非 HTML 报告提示下载查看。
  */
 
 import * as React from 'react';
 import { usePathId } from '@/lib/route';
 import { Alert, Skeleton } from '@/components/ui/primitives';
-import { useReportPreviewStore } from '@/stores/useReportPreviewStore';
 import { useReportStore } from '@/stores/useReportStore';
-import { getDashboardSummary, listReports } from '@/services/system';
-import { getTask } from '@/services/tasks';
-import { listFindings } from '@/services/findings';
-import {
-  PrintToolbar,
-  ReportAnchorNav,
-  ReportAppendix,
-  ReportChartSet,
-  ReportSummaryKpis,
-  RiskListTable,
-} from '@/components/business/report-preview';
-import type { ColumnFinding, DashboardSummary, ReportArtifact, ScanTask } from '@/types/api';
+import { getReportPreviewHtml, listReports } from '@/services/system';
+import { PrintToolbar } from '@/components/business/report-preview';
+import type { ReportArtifact } from '@/types/api';
 
 /** 分页拉取上限（后端 limit 最大 200） */
 const PAGE_LIMIT = 200;
@@ -42,30 +32,14 @@ async function findReportArtifact(id: string): Promise<ReportArtifact | null> {
   }
 }
 
-/** 分页拉取任务全量台账，避免单页 100 条截断高风险清单与统计。 */
-async function fetchAllFindings(taskId: string): Promise<{ items: ColumnFinding[]; total: number }> {
-  const items: ColumnFinding[] = [];
-  let total = 0;
-  for (let page = 1; ; page += 1) {
-    const data = await listFindings({ taskId, page, limit: PAGE_LIMIT });
-    const pageItems = data.items ?? [];
-    items.push(...pageItems);
-    total = data.total ?? items.length;
-    if (!data.hasMore || pageItems.length === 0) break;
-  }
-  return { items, total };
-}
-
 export function ReportPreviewPage() {
   const { id, resolved } = usePathId(0);
-  const preview = useReportPreviewStore();
   const reportStore = useReportStore();
+  const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
 
   const [artifact, setArtifact] = React.useState<ReportArtifact | null>(null);
-  const [summary, setSummary] = React.useState<DashboardSummary | null>(null);
-  const [task, setTask] = React.useState<ScanTask | null>(null);
-  const [findings, setFindings] = React.useState<ColumnFinding[]>([]);
-  const [findingsTotal, setFindingsTotal] = React.useState(0);
+  const [html, setHtml] = React.useState<string | null>(null);
+  const [frameHeight, setFrameHeight] = React.useState(900);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -74,10 +48,11 @@ export function ReportPreviewPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setHtml(null);
 
     void (async () => {
       try {
-        // 先按 ID 分页定位报告产物，再取汇总与全量台账。
+        // 先按 ID 分页定位报告产物，再读取产物原文作为预览内容。
         const found = await findReportArtifact(id);
         if (cancelled) return;
         if (!found) {
@@ -86,21 +61,16 @@ export function ReportPreviewPage() {
           setLoading(false);
           return;
         }
-        const [summaryData, taskData, findingsData] = await Promise.all([
-          getDashboardSummary(found.taskId),
-          getTask(found.taskId),
-          fetchAllFindings(found.taskId),
-        ]);
-        if (cancelled) return;
         setArtifact(found);
-        setSummary(summaryData);
-        setTask(taskData);
-        setFindings(findingsData.items);
-        setFindingsTotal(findingsData.total);
+        if (found.format === 'html') {
+          const blob = await getReportPreviewHtml(id);
+          if (cancelled) return;
+          setHtml(await blob.text());
+        }
         setLoading(false);
       } catch {
         if (cancelled) return;
-        setError('报告数据加载失败，请稍后重试或返回报告中心。');
+        setError('报告内容加载失败，请稍后重试或返回报告中心重新生成。');
         setLoading(false);
       }
     })();
@@ -111,11 +81,13 @@ export function ReportPreviewPage() {
   }, [resolved, id]);
 
   const handlePrint = () => {
-    preview.setPrinting(true);
-    window.setTimeout(() => {
-      window.print();
-      preview.setPrinting(false);
-    }, 100);
+    const frame = iframeRef.current;
+    if (frame?.contentWindow) {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      return;
+    }
+    window.print();
   };
 
   const handleDownload = () => {
@@ -123,9 +95,12 @@ export function ReportPreviewPage() {
     void reportStore.download(id, `敏感数据扫描报告-${id}.${ext}`);
   };
 
-  const handleSelectSection = (sectionId: string) => {
-    preview.setActiveSection(sectionId);
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const handleFrameLoad = () => {
+    const doc = iframeRef.current?.contentDocument;
+    const h = doc?.documentElement?.scrollHeight ?? doc?.body?.scrollHeight ?? 0;
+    if (h > 0) {
+      setFrameHeight(Math.max(600, h));
+    }
   };
 
   if (!resolved) {
@@ -173,67 +148,24 @@ export function ReportPreviewPage() {
       />
 
       <div className="mx-auto w-full max-w-[var(--container-report)]">
-        <div className="grid grid-cols-1 gap-[var(--gutter-desktop)] lg:grid-cols-12">
-          {/* 章节锚点 */}
-          <div className="lg:col-span-3">
-            <ReportAnchorNav
-              activeSection={preview.activeSection}
-              onSelect={handleSelectSection}
-            />
-          </div>
-
-          {/* 正文 */}
-          <div className="flex flex-col gap-[var(--space-6)] lg:col-span-9">
-            <section id="overview" className="flex flex-col gap-[var(--space-3)]">
-              <h2>一、扫描概况</h2>
-              <ReportSummaryKpis summary={summary} task={task} />
-            </section>
-
-            <section id="risk" className="flex flex-col gap-[var(--space-3)]">
-              <h2>二、风险汇总</h2>
-              <RiskListTable findings={findings} levels={['high']} />
-            </section>
-
-            <section id="type" className="flex flex-col gap-[var(--space-3)]">
-              <h2>三、敏感类型分布</h2>
-              <ReportChartSet summary={summary} />
-            </section>
-
-            <section id="schema" className="flex flex-col gap-[var(--space-3)]">
-              <h2>四、模式分布</h2>
-              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
-                模式分布见上一节图表，按模式聚合的字段数用于判断敏感数据集中在哪些模式。
-              </p>
-            </section>
-
-            <section id="ledger" className="flex flex-col gap-[var(--space-3)]">
-              <h2>五、字段台账</h2>
-              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
-                字段台账共 {findingsTotal || findings.length} 条，完整清单可在结果台账页按任务筛选后分页浏览，
-                或在报告中心下载 Excel 台账（含概览、字段台账、命中明细、复核记录、规则清单、任务记录六个 Sheet）。
-              </p>
-            </section>
-
-            <section id="hit" className="flex flex-col gap-[var(--space-3)]">
-              <h2>六、命中明细</h2>
-              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
-                命中明细仅包含掩码值，可在字段明细页按字段逐条查看。
-              </p>
-            </section>
-
-            <section id="review" className="flex flex-col gap-[var(--space-3)]">
-              <h2>七、复核记录</h2>
-              <p className="text-[length:var(--text-sm)] text-[var(--muted)]">
-                复核结论与原始识别结论分开留存；导出时随 Excel 台账的「复核记录」Sheet 一并给出。
-              </p>
-            </section>
-
-            <section id="appendix" className="flex flex-col gap-[var(--space-3)]">
-              <h2>八、附录</h2>
-              <ReportAppendix />
-            </section>
-          </div>
-        </div>
+        {artifact && artifact.format !== 'html' ? (
+          <Alert tone="info" title="该格式报告不支持在线预览">
+            请点击右上角「下载报告」查看 {artifact.format === 'excel' ? 'Excel 台账' : 'JSON 明细'} 文件，内容以下载产物为准。
+          </Alert>
+        ) : html ? (
+          <iframe
+            ref={iframeRef}
+            title="报告预览"
+            srcDoc={html}
+            onLoad={handleFrameLoad}
+            style={{ height: frameHeight }}
+            className="w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-white"
+          />
+        ) : (
+          <Alert tone="warning" title="报告内容为空">
+            未读取到报告内容，请返回报告中心重新生成或下载查看。
+          </Alert>
+        )}
       </div>
     </div>
   );

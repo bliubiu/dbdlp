@@ -169,3 +169,22 @@ func TestClassifyRiskHitRatio(t *testing.T) {
 		t.Errorf("命中率低且校验未过，期望 pending_review，got %s", r)
 	}
 }
+
+// TestClassifyRiskWeakFormatLowRatio 弱格式类校验通过但列名不吻合且命中率低于阈值 → 待复核，
+// 避免时长/编号串命中邮编、配置键命中域名等噪声进入中风险。
+func TestClassifyRiskWeakFormatLowRatio(t *testing.T) {
+	a := New()
+	f := port.ColumnFinding{
+		SensitiveTypes: []string{"POSTCODE"}, VerifyPassed: true, StorageForm: "plaintext",
+		ColumnName: "DURATION_", HitRatio: 0.1, Hits: []port.Hit{{Threshold: 0.6}},
+	}
+	if r, _ := a.ClassifyRisk(context.Background(), f); r != port.RiskPendingReview {
+		t.Errorf("弱格式低命中率期望 pending_review，got %s", r)
+	}
+	// 列名吻合（POST_CODE）且命中率达阈值 → 保持中低风险
+	f.ColumnName = "POST_CODE"
+	f.HitRatio = 0.8
+	if r, _ := a.ClassifyRisk(context.Background(), f); r != port.RiskMediumLow {
+		t.Errorf("列名吻合且命中率达标期望 medium_low，got %s", r)
+	}
+}

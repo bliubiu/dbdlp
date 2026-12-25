@@ -94,6 +94,7 @@ export function RuleTable({
   return (
     <Card>
       <CardContent className="p-0">
+        <div className="w-full overflow-x-auto">
         <table className="w-full border-collapse text-[length:var(--text-sm)]">
           <thead className="sticky top-0 z-[var(--z-sticky)] bg-[var(--table-header-bg)]">
             <tr>
@@ -189,6 +190,7 @@ export function RuleTable({
             )}
           </tbody>
         </table>
+        </div>
       </CardContent>
     </Card>
   );

@@ -105,6 +105,15 @@ export const useTaskDetailStore = create<TaskDetailState>((set, get) => ({
     const tick = async () => {
       await get().refreshProgress(id);
       const status = get().progress?.status;
+      // 进度状态变化（尤其进入终态）时同步刷新任务详情，避免状态徽章与摘要停留在初始快照
+      if (status && status !== get().task?.status) {
+        try {
+          const task = await getTask(id);
+          set({ task });
+        } catch {
+          /* 静默：任务刷新失败不打断页面 */
+        }
+      }
       if (status && isTerminalStatus(status)) {
         get().stopPolling();
         return;

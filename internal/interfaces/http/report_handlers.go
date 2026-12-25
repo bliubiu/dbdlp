@@ -245,6 +245,78 @@ func (s *Server) handleDownloadReport(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, artifact.FilePath, info.ModTime(), f)
 }
 
+// handleDeleteReport 删除报告产物：先删记录，再清理磁盘文件（文件缺失不阻断），记审计。
+func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		writeAPIError(w, errInvalid("报告标识不能为空"))
+		return
+	}
+	artifact, aerr := s.store.GetReportArtifact(r.Context(), id)
+	if aerr != nil {
+		writeAPIError(w, errNotFound("指定的报告产物不存在"))
+		return
+	}
+	actor := currentUser(r.Context()).Username
+	if derr := s.store.DeleteReportArtifact(r.Context(), id); derr != nil {
+		s.audit(r.Context(), actor, actionReportDelete, "report_artifact", id,
+			"删除报告失败", auditResultFailed, derr.Error(), clientIP(r))
+		s.log(r.Context(), port.LevelERROR, "删除报告失败",
+			port.Field{Key: "报告ID", Value: id},
+			port.Field{Key: "操作者", Value: actor},
+			port.Field{Key: "原因", Value: derr.Error()})
+		writeAPIError(w, errInternal("删除报告失败，请稍后重试"))
+		return
+	}
+	if artifact.FilePath != "" {
+		if rerr := os.Remove(artifact.FilePath); rerr != nil && !os.IsNotExist(rerr) {
+			s.log(r.Context(), port.LevelWARN, "删除报告文件失败",
+				port.Field{Key: "报告ID", Value: id},
+				port.Field{Key: "文件", Value: artifact.FilePath},
+				port.Field{Key: "原因", Value: rerr.Error()})
+		}
+	}
+	s.audit(r.Context(), actor, actionReportDelete, "report_artifact", id,
+		fmt.Sprintf("删除报告 %s", artifact.Format), auditResultOK, "", clientIP(r))
+	s.log(r.Context(), port.LevelINFO, "删除报告",
+		port.Field{Key: "报告ID", Value: id},
+		port.Field{Key: "格式", Value: artifact.Format},
+		port.Field{Key: "操作者", Value: actor})
+	writeData(w, map[string]any{})
+}
+
+// handlePreviewReport 返回 HTML 报告原文（在线预览，与下载文件同源；不记下载审计）。
+func (s *Server) handlePreviewReport(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		writeAPIError(w, errInvalid("报告标识不能为空"))
+		return
+	}
+	artifact, aerr := s.store.GetReportArtifact(r.Context(), id)
+	if aerr != nil {
+		writeAPIError(w, errNotFound("指定的报告产物不存在"))
+		return
+	}
+	if artifact.Format != "html" {
+		writeAPIError(w, errInvalid("仅 HTML 报告支持在线预览，请下载查看该格式报告"))
+		return
+	}
+	info, serr := os.Stat(artifact.FilePath)
+	if serr != nil || info.IsDir() {
+		writeAPIError(w, errNotFound("报告文件不存在或已被清理"))
+		return
+	}
+	data, rerr := os.ReadFile(artifact.FilePath)
+	if rerr != nil {
+		writeAPIError(w, errInternal("读取报告文件失败"))
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
 // buildReportBundle 组装报告数据包。
 func (s *Server) buildReportBundle(r *http.Request, taskID string) (port.ReportBundle, error) {
 	t, terr := s.store.GetTask(r.Context(), taskID)

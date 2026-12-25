@@ -97,7 +97,8 @@ type Store interface {
 	BatchCreateDataSources(ctx context.Context, items []DataSource) error // 整批事务
 	// GetDataSourceByName 按名称查数据源（含软删除行，用于名称占用判定）。
 	GetDataSourceByName(ctx context.Context, name string) (DataSource, error)
-	// ListDataSourceNames 返回数据源 ID 到实例名的映射，供台账与任务视图展示可读实例名。
+	// ListDataSourceNames 返回数据源 ID 到实例名的映射（含已软删除数据源），
+	// 供台账与任务视图展示可读实例名。
 	ListDataSourceNames(ctx context.Context) (map[string]string, error)
 	// 任务与断点
 	CreateTask(ctx context.Context, t ScanTask) error
@@ -111,6 +112,9 @@ type Store interface {
 	ListCheckpoints(ctx context.Context, taskID string) ([]ScanCheckpoint, error)
 	// ListTasks 按条件分页查询任务列表。
 	ListTasks(ctx context.Context, f TaskFilter) (Page[ScanTask], error)
+	// DeleteTask 物理删除任务及其产出（元数据、字段台账、命中、复核、断点、报告记录），
+	// 返回关联报告文件路径供调用方清理磁盘文件。
+	DeleteTask(ctx context.Context, taskID string) ([]string, error)
 	// CountRunningTasksBySource 统计某数据源下处于运行中的任务数（删除前引用检查用）。
 	CountRunningTasksBySource(ctx context.Context, dataSourceID string) (int, error)
 	// CountTaskProgress 统计任务已落库的表数、字段数与已完成断点数。
@@ -163,6 +167,8 @@ type Store interface {
 	ListReports(ctx context.Context, taskID string, p Pagination) (Page[ReportArtifact], error)
 	// GetReportArtifact 按 ID 查报告产物。
 	GetReportArtifact(ctx context.Context, id string) (ReportArtifact, error)
+	// DeleteReportArtifact 删除报告产物记录。
+	DeleteReportArtifact(ctx context.Context, id string) error
 	// CountFindingsByRisk / ByType / BySchema 按维度统计字段台账（仪表盘用）。
 	CountFindingsByRisk(ctx context.Context, taskID string) (map[string]int, error)
 	CountFindingsByType(ctx context.Context, taskID string) (map[string]int, error)

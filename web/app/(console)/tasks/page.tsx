@@ -17,6 +17,7 @@ import { Alert } from '@/components/ui/primitives';
 import {
   NewTaskDialog,
   TaskCountCard,
+  TaskDeleteDialog,
   TaskFilterBar,
   TaskLowPeakHint,
   TaskRefreshButton,
@@ -25,6 +26,7 @@ import {
 import { PageDensity } from '@/components/shell/PageDensity';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { ScheduleCard } from '@/components/business/schedules';
+import type { ScanTask } from '@/types/api';
 
 export default function TasksPage() {
   const router = useRouter();
@@ -33,6 +35,9 @@ export default function TasksPage() {
   const pushToast = useUIStore((s) => s.pushToast);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<ScanTask | null>(null);
+  const [deletePending, setDeletePending] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     void store.fetchList({ page: 1 });
@@ -69,6 +74,20 @@ export default function TasksPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletePending(true);
+    setDeleteError(null);
+    const error = await store.removeOne(deleteTarget.id);
+    setDeletePending(false);
+    if (error) {
+      setDeleteError(error);
+      return;
+    }
+    pushToast(`任务「${deleteTarget.id}」及其产出已删除`, 'success');
+    setDeleteTarget(null);
   };
 
   const totalPages = Math.max(1, Math.ceil(store.total / store.limit));
@@ -144,6 +163,10 @@ export default function TasksPage() {
         items={store.items}
         loading={store.loading}
         onRefresh={() => void store.fetchList()}
+        onDelete={(item) => {
+          setDeleteTarget(item);
+          setDeleteError(null);
+        }}
       />
 
       {/* 分页 */}
@@ -194,6 +217,20 @@ export default function TasksPage() {
       />
 
       <ScheduleCard datasources={dataSourceStore.items} />
+
+      <TaskDeleteDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        target={deleteTarget}
+        onConfirm={() => void handleDelete()}
+        pending={deletePending}
+        error={deleteError}
+      />
     </div>
   );
 }

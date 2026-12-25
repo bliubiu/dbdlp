@@ -39,10 +39,11 @@ func (d *damengDriver) Connect(ctx context.Context, src port.DataSourceConfig) (
 }
 
 // damengDSN 构造达梦连接串：不使用服务名/库名（服务名也不拼作 schema 参数）。
-// 注意：chunanyong/dm 的 parseDSN 按最后一个 @ 与第一个 : 切分账号口令，不做 URL 解码，
-// 因此账号/口令必须原样拼接；若做 URL 转义，含 # 等字符的口令会以 %23 形式发送导致 -2501 登录失败。
+// dm 驱动 parseDSN 对用户名/口令按原样切分、不做 URL 反转义，故此处不做任何转义，直传原文；
+// 口令含 ? 会使驱动误判查询串边界（驱动自身限制），建议避免。
 func damengDSN(src port.DataSourceConfig) string {
-	return fmt.Sprintf("dm://%s:%s@%s", src.Username, src.Password, net.JoinHostPort(src.Host, strconv.Itoa(src.Port)))
+	return fmt.Sprintf("dm://%s:%s@%s",
+		src.Username, src.Password, net.JoinHostPort(src.Host, strconv.Itoa(src.Port)))
 }
 
 func (d *damengDriver) ListSchemas(ctx context.Context, conn port.ReadOnlyConn) ([]port.Schema, error) {

@@ -58,7 +58,8 @@ func (s *SQLiteStore) SaveMetadata(ctx context.Context, taskID string, schemas [
 		tableIDs[key] = id
 	}
 	for _, c := range columns {
-		tid := tableIDs[c.SchemaName+"/"+c.TableName]
+		sid := schemaIDs[c.SchemaName]
+		tid := tableIDs[sid+"/"+c.TableName]
 		if _, err := tx.ExecContext(ctx, `INSERT INTO column_meta (id,task_id,table_meta_id,column_name,data_type,data_length,column_comment,nullable,is_encrypted,is_binary,scan_state,created_at,updated_at)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(task_id,table_meta_id,column_name) DO UPDATE SET data_type=excluded.data_type,data_length=excluded.data_length,
@@ -150,32 +151,38 @@ func (s *SQLiteStore) SaveFindings(ctx context.Context, findings []port.ColumnFi
 }
 
 func (s *SQLiteStore) ListFindings(ctx context.Context, f port.FindingFilter) (port.Page[port.ColumnFinding], error) {
-	where := "WHERE 1=1"
+	where := "WHERE fc.deleted_at IS NULL"
 	args := []any{}
 	if f.TaskID != "" {
-		where += " AND task_id=?"
+		where += " AND fc.task_id=?"
 		args = append(args, f.TaskID)
 	}
 	if f.RiskLevel != "" {
-		where += " AND risk_level=?"
+		where += " AND fc.risk_level=?"
 		args = append(args, string(f.RiskLevel))
 	}
 	if f.ReviewStatus != "" {
-		where += " AND review_status=?"
-		args = append(args, f.ReviewStatus)
+		if f.ReviewStatus == "pending" {
+			// 历史数据初始复核状态有 pending / pending_review 两种，筛选「待复核」需同时命中。
+			where += " AND fc.review_status IN ('pending','pending_review')"
+		} else {
+			where += " AND fc.review_status=?"
+			args = append(args, f.ReviewStatus)
+		}
 	}
 	if f.Keyword != "" {
-		where += " AND (schema_name LIKE ? OR table_name LIKE ? OR column_name LIKE ?)"
+		where += " AND (fc.schema_name LIKE ? OR fc.table_name LIKE ? OR fc.column_name LIKE ?)"
 		args = append(args, "%"+f.Keyword+"%", "%"+f.Keyword+"%", "%"+f.Keyword+"%")
 	}
 	var total int64
-	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM finding_column "+where, args...).Scan(&total); err != nil {
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM finding_column fc "+where, args...).Scan(&total); err != nil {
 		return port.Page[port.ColumnFinding]{}, err
 	}
 	limit, offset := pageLimitOffset(f.Page, f.Limit)
 	args = append(args, limit, offset)
-	rows, err := s.db.QueryContext(ctx, `SELECT id,task_id,column_meta_id,data_source_id,schema_name,table_name,column_name,data_type,column_comment,sensitive_types,
-		sample_total,sample_hit,hit_ratio,verify_passed,confidence,storage_form,risk_level,review_status,sample_masked FROM finding_column `+where+` ORDER BY risk_level, schema_name, table_name LIMIT ? OFFSET ?`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT fc.id,fc.task_id,fc.column_meta_id,fc.data_source_id,fc.schema_name,fc.table_name,fc.column_name,fc.data_type,fc.column_comment,fc.sensitive_types,
+		fc.sample_total,fc.sample_hit,fc.hit_ratio,fc.verify_passed,fc.confidence,fc.storage_form,fc.risk_level,fc.review_status,fc.sample_masked
+		FROM finding_column fc LEFT JOIN data_source ds ON ds.id=fc.data_source_id `+where+` ORDER BY `+findingOrderBy(f.Sort, f.Order)+` LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return port.Page[port.ColumnFinding]{}, err
 	}
@@ -197,6 +204,44 @@ func (s *SQLiteStore) ListFindings(ctx context.Context, f port.FindingFilter) (p
 		items = append(items, f)
 	}
 	return port.Page[port.ColumnFinding]{Items: items, Total: total, Page: f.Page, Limit: limit, HasMore: offset+int64(len(items)) < total}, nil
+}
+
+// findingOrderBy 将台账列标识映射为白名单 ORDER BY 子句，禁止拼接用户输入。
+// 等级/置信度/复核状态列按权重排序（禁字符串序），匹配前端 FINDING_COLUMNS 的 canSort 列。
+func findingOrderBy(sort, order string) string {
+	dir := "ASC"
+	if strings.EqualFold(strings.TrimSpace(order), "desc") {
+		dir = "DESC"
+	}
+	var expr string
+	switch sort {
+	case "instanceId":
+		expr = "COALESCE(NULLIF(ds.display_name,''), ds.name, fc.data_source_id)"
+	case "schemaName":
+		expr = "fc.schema_name"
+	case "tableName":
+		expr = "fc.table_name"
+	case "columnName":
+		expr = "fc.column_name"
+	case "dataType":
+		expr = "fc.data_type"
+	case "hitRatio":
+		expr = "fc.hit_ratio"
+	case "sampleHit":
+		expr = "fc.sample_hit"
+	case "confidence":
+		expr = "CASE fc.confidence WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END"
+	case "riskLevel":
+		expr = "CASE fc.risk_level WHEN 'high' THEN 4 WHEN 'medium_high' THEN 3 WHEN 'medium' THEN 3 WHEN 'medium_low' THEN 3 WHEN 'low' THEN 2 WHEN 'pending_review' THEN 1 ELSE 0 END"
+	case "reviewStatus":
+		expr = "CASE fc.review_status WHEN 'pending' THEN 1 WHEN 'pending_review' THEN 1 WHEN 'confirmed' THEN 2 WHEN 'false_positive' THEN 3 WHEN 'ignored' THEN 4 ELSE 0 END"
+	case "updatedAt":
+		expr = "fc.updated_at"
+	}
+	if expr == "" {
+		return "fc.risk_level, fc.schema_name, fc.table_name"
+	}
+	return expr + " " + dir + ", fc.schema_name ASC, fc.table_name ASC, fc.column_name ASC"
 }
 
 func (s *SQLiteStore) ListHits(ctx context.Context, findingID string, p port.Pagination) (port.Page[port.Hit], error) {

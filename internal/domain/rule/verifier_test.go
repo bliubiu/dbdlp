@@ -115,6 +115,12 @@ func TestPassportPlatePostcodeIP(t *testing.T) {
 	if ipv4("999.1.1.1") {
 		t.Errorf("超段 IPv4 应不通过")
 	}
+	if ipv4("6.5.0.6") {
+		t.Errorf("版本号形态（6.5.0.6）不应通过 IPv4 校验")
+	}
+	if !ipv4("8.8.8.8") {
+		t.Errorf("常见公网 IPv4（8.8.8.8）应通过")
+	}
 }
 
 func TestGetVerifierUnknown(t *testing.T) {
@@ -158,7 +164,7 @@ func TestMACVerifier(t *testing.T) {
 
 func TestDomainVerifier(t *testing.T) {
 	pos := []string{"www.example.com", "api.shili-tech.com.cn", "blog.developer.shili.io", "x.co"}
-	neg := []string{"example", "user@example.com", "-example.com", "example..com", "192.168.1.1", "example.c", "www.example.com.."}
+	neg := []string{"example", "user@example.com", "-example.com", "example..com", "192.168.1.1", "example.c", "www.example.com..", "batch.schema.version", "cfg.execution-related-entities-count"}
 	for _, v := range pos {
 		if !domainVerifier(v) {
 			t.Errorf("期望通过：%s", v)

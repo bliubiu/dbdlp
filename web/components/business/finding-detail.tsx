@@ -29,7 +29,7 @@ import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from
 import { Button } from '@/components/ui/button';
 import { Field, Textarea } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatDateTime, isSemanticFinding, RAW_RISK_LABEL, REVIEW_CONCLUSION_LABEL, sensitiveTypeLabel, STORAGE_FORM_LABEL, CONFIDENCE_LABEL } from '@/lib/format';
+import { formatDateTime, isSemanticFinding, RAW_RISK_LABEL, REVIEW_CONCLUSION_LABEL, REVIEW_STATUS_LABEL, sensitiveTypeLabel, STORAGE_FORM_LABEL, CONFIDENCE_LABEL } from '@/lib/format';
 import { RiskBadge } from '@/components/business/findings';
 import type {
   ColumnFinding,
@@ -59,6 +59,17 @@ export function FindingDetailHeader({ finding }: { finding: ColumnFinding }) {
         <div className="flex flex-wrap items-center gap-[var(--space-2)]">
           <RiskBadge level={finding.riskLevel} />
           <Badge tone="neutral">{RAW_RISK_LABEL[finding.riskLevel] ?? '待复核'}</Badge>
+          <Badge
+            tone={
+              finding.reviewStatus === 'confirmed'
+                ? 'success'
+                : finding.reviewStatus === 'false_positive'
+                  ? 'neutral'
+                  : 'warning'
+            }
+          >
+            复核：{REVIEW_STATUS_LABEL[finding.reviewStatus] ?? '待复核'}
+          </Badge>
         </div>
       </CardHeader>
     </Card>
@@ -93,6 +104,7 @@ export function FindingMetaGrid({ finding }: { finding: ColumnFinding }) {
     },
     { label: '置信度', value: CONFIDENCE_LABEL[finding.confidence as Confidence] ?? '低' },
     { label: '存储形态', value: STORAGE_FORM_LABEL[finding.storageForm as StorageForm] ?? '—' },
+    { label: '复核状态', value: REVIEW_STATUS_LABEL[finding.reviewStatus] ?? '待复核' },
     { label: '最后扫描', value: formatDateTime(finding.updatedAt), mono: true },
   ];
 
@@ -214,10 +226,10 @@ export function ReviewForm({
       hint: '规则命中但业务上非敏感，记录误报结论',
     },
     {
-      value: 'ignored',
-      label: '忽略',
+      value: 'pending',
+      label: '待确认',
       Icon: CircleQuestionMark,
-      hint: '暂不处理，记录忽略原因',
+      hint: '暂不处理，保持待复核状态，记录原因',
     },
   ];
 

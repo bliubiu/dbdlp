@@ -71,3 +71,8 @@ export function retryTask(id: string, targetIds: string[]): Promise<RetryTaskRes
     body: { targetIds },
   });
 }
+
+/** 删除扫描任务及其产出（运行中任务由后端拒绝） */
+export function deleteTask(id: string): Promise<Record<string, never>> {
+  return request<Record<string, never>>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

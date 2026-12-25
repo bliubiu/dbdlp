@@ -40,6 +40,16 @@ export function downloadReport(id: string): Promise<Blob> {
   return request<Blob>(`/reports/${encodeURIComponent(id)}/download`, { method: 'GET', raw: true });
 }
 
+/** 读取 HTML 报告原文（在线预览，与下载文件同源；不记录下载审计） */
+export function getReportPreviewHtml(id: string): Promise<Blob> {
+  return request<Blob>(`/reports/${encodeURIComponent(id)}/preview`, { method: 'GET', raw: true });
+}
+
+/** 删除报告产物（记录与磁盘文件一并清理） */
+export function deleteReport(id: string): Promise<Record<string, never>> {
+  return request<Record<string, never>>(`/reports/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
 /** 基线对比（资产漂移）：diff 两次终态任务的字段台账 */
 export function compareReports(
   baseTaskId: string,

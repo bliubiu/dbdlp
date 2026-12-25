@@ -65,7 +65,7 @@ import {
   UI_RISK_LABEL,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { ColumnFinding, Confidence, ReviewStatus, StorageForm } from '@/types/api';
+import type { ColumnFinding, Confidence, ReviewConclusion, ReviewStatus, StorageForm } from '@/types/api';
 
 /* -------------------------------------------------------------- *RiskBadge */
 
@@ -143,8 +143,8 @@ export function MaskedSampleCell({ value }: { value: string }) {
   return (
     <span className="inline-flex items-center gap-[var(--space-1)]">
       <span
-        title="样例已脱敏，平台不展示完整明文"
-        className="rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]"
+        title={value ? `样例已脱敏，平台不展示完整明文：${value}` : '样例已脱敏，平台不展示完整明文'}
+        className="inline-block max-w-[220px] truncate rounded-[var(--radius-sm)] border border-[var(--sample-border)] bg-[var(--sample-bg)] px-[var(--space-1)] align-middle font-[family-name:var(--font-mono)] text-[length:var(--text-xs)] text-[var(--sample-fg)]"
       >
         {value || '—'}
       </span>
@@ -248,7 +248,6 @@ export function FindingFacetPanel({
               <SelectItem value="pending">待复核</SelectItem>
               <SelectItem value="confirmed">确认敏感</SelectItem>
               <SelectItem value="false_positive">误报</SelectItem>
-              <SelectItem value="ignored">已忽略</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -378,6 +377,7 @@ export function FindingTable({
   onToggleAll,
   onSort,
   onOpenDetail,
+  onReview,
 }: {
   items: ColumnFinding[];
   selected: string[];
@@ -389,6 +389,7 @@ export function FindingTable({
   onToggleAll: (checked: boolean) => void;
   onSort: (column: string) => void;
   onOpenDetail: (id: string) => void;
+  onReview: (id: string, conclusion: ReviewConclusion) => void;
 }) {
   const visible = React.useCallback(
     (id: string) => !hiddenColumns.includes(id),
@@ -553,29 +554,36 @@ export function FindingTable({
       }),
       columnHelper.accessor('reviewStatus', {
         header: () => SortableHeader('复核状态', 'reviewStatus'),
-        cell: (info) => (
-          <span
-            title={
-              info.getValue() === 'pending' && isSemanticFinding(info.row.original.sensitiveTypes)
-                ? '语义类命中（人名/公司名/地址）无结构化校验，建议人工确认是否真实敏感'
-                : undefined
-            }
-          >
-          <Badge
-            tone={
-              info.getValue() === 'confirmed'
-                ? 'success'
-                : info.getValue() === 'false_positive'
-                  ? 'neutral'
-                  : info.getValue() === 'ignored'
-                    ? 'neutral'
-                    : 'warning'
-            }
-          >
-            {REVIEW_STATUS_LABEL[info.getValue() as ReviewStatus] ?? '待复核'}
-          </Badge>
-          </span>
-        ),
+        cell: (info) => {
+          const raw = info.getValue();
+          const current: ReviewConclusion =
+            raw === 'confirmed' ? 'confirmed' : raw === 'false_positive' ? 'false_positive' : 'pending';
+          const tone =
+            raw === 'confirmed' ? 'success' : raw === 'false_positive' ? 'neutral' : 'warning';
+          return (
+            <Select
+              value={current}
+              onValueChange={(value) => onReview(info.row.original.id, value as ReviewConclusion)}
+            >
+              <SelectTrigger
+                aria-label={`快捷复核 ${info.row.original.schemaName}.${info.row.original.tableName}.${info.row.original.columnName}`}
+                title={
+                  isSemanticFinding(info.row.original.sensitiveTypes)
+                    ? '语义类命中（人名/公司名/地址）无结构化校验，建议人工确认是否真实敏感'
+                    : '点击快捷改判复核结论'
+                }
+                className="h-auto w-[128px] gap-[var(--space-1)] px-[var(--space-2)] py-[var(--space-1)] text-[length:var(--text-xs)]"
+              >
+                <Badge tone={tone}>{REVIEW_STATUS_LABEL[raw as ReviewStatus] ?? '待复核'}</Badge>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">待复核</SelectItem>
+                <SelectItem value="confirmed">确认敏感</SelectItem>
+                <SelectItem value="false_positive">误报</SelectItem>
+              </SelectContent>
+            </Select>
+          );
+        },
       }),
       columnHelper.accessor('sampleMasked', {
         header: '掩码样例',
@@ -606,7 +614,7 @@ export function FindingTable({
         ),
       }),
     ],
-    [items, selected, onToggle, onToggleAll, SortableHeader, onOpenDetail],
+    [items, selected, onToggle, onToggleAll, SortableHeader, onOpenDetail, onReview],
   );
 
   // 交给 TanStack 的 columnVisibility 统一控制显隐：accessor 列构建前没有 col.id（由 accessorKey 派生），

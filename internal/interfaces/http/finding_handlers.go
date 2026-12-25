@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"dbdlp/internal/application"
 	"dbdlp/internal/domain/port"
 )
 
@@ -107,7 +108,7 @@ func (s *Server) handleCreateReview(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r.Context())
 	rec := port.ReviewRecord{
-		FindingID: findingID, Reviewer: user.Username, Conclusion: conclusion,
+		ID: application.GenID(), FindingID: findingID, Reviewer: user.Username, Conclusion: conclusion,
 		Comment: strings.TrimSpace(req.Comment), ReviewedAt: port.NowText(),
 		CreatedAt: port.NowText(), UpdatedAt: port.NowText(),
 	}
@@ -144,7 +145,7 @@ func (s *Server) handleListReviews(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, errInternal("查询复核记录失败"))
 		return
 	}
-	writeData(w, pageDataOf(res.Items, res.Total, res.Page, res.Limit, res.HasMore))
+	writeData(w, pageDataOf(newReviewRecordViews(res.Items), res.Total, res.Page, res.Limit, res.HasMore))
 }
 
 // mustFinding 按路径参数读取字段台账；不存在返回 1004。

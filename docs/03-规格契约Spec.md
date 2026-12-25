@@ -76,11 +76,11 @@
 |---|---|---|
 | 认证 | `/auth/login` POST、`/auth/logout` POST、`/auth/me` GET | 3 |
 | 数据源 | `/datasources` GET／POST、`/datasources/{id}` GET／PATCH／DELETE、`/datasources/{id}/test` POST、`/datasources/import` POST、`/datasources/import/template` GET、`/datasources/{id}/metadata` GET | 9 |
-| 扫描任务 | `/tasks` GET／POST、`/tasks/{id}` GET、`/tasks/{id}/progress` GET、`/tasks/{id}/pause` POST、`/tasks/{id}/resume` POST、`/tasks/{id}/retry` POST | 7 |
+| 扫描任务 | `/tasks` GET／POST、`/tasks/{id}` GET、`/tasks/{id}` DELETE、`/tasks/{id}/progress` GET、`/tasks/{id}/pause` POST、`/tasks/{id}/resume` POST、`/tasks/{id}/retry` POST | 8 |
 | 结果台账 | `/findings` GET、`/findings/{id}` GET、`/findings/{id}/hits` GET | 3 |
 | 复核 | `/reviews` POST／GET | 2 |
 | 规则 | `/rules` GET、`/rules/snapshots` GET | 2 |
-| 报告 | `/reports` POST／GET、`/reports/{id}/download` GET | 3 |
+| 报告 | `/reports` POST／GET、`/reports/{id}/download` GET、`/reports/{id}/preview` GET、`/reports/{id}` DELETE | 5 |
 | 仪表盘 | `/dashboard/summary` GET | 1 |
 | 审计 | `/audit-logs` GET | 1 |
 | 配置 | `/config` GET（只读回显生效配置，不含密钥与 DSN） | 1 |

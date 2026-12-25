@@ -168,16 +168,31 @@ func postcode(s string) bool {
 }
 
 // ipv4 标准 IPv4 格式（每段 0-255）。
+// 排除版本号形态（如 6.5.0.6：四段均为个位数且含 0 段），对齐 docs/07 NG-06/RS-14；
+// 同时拒绝带前导零的段，避免把非标准写法当成地址。
 func ipv4(s string) bool {
 	parts := strings.Split(s, ".")
 	if len(parts) != 4 {
 		return false
 	}
+	allSingleDigit := true
+	hasZeroSegment := false
 	for _, p := range parts {
+		if len(p) != 1 {
+			allSingleDigit = false
+		} else if p == "0" {
+			hasZeroSegment = true
+		}
+		if len(p) > 1 && p[0] == '0' {
+			return false
+		}
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 || n > 255 {
 			return false
 		}
+	}
+	if allSingleDigit && hasZeroSegment {
+		return false
 	}
 	return true
 }
@@ -251,6 +266,10 @@ func domainVerifier(s string) bool {
 				if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
 					return false
 				}
+			}
+			// 顶级域必须在已知白名单内，拒绝配置键等伪域名（如 batch.schema.version）。
+			if !knownTLDs[strings.ToLower(l)] {
+				return false
 			}
 		}
 	}

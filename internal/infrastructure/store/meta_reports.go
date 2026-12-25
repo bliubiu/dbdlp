@@ -119,6 +119,12 @@ func (s *SQLiteStore) GetReportArtifact(ctx context.Context, id string) (port.Re
 	return a, nil
 }
 
+// DeleteReportArtifact 删除报告产物记录。
+func (s *SQLiteStore) DeleteReportArtifact(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM report_artifact WHERE id=?`, id)
+	return err
+}
+
 // ListSchemasByTask 按任务读取模式元数据。
 func (s *SQLiteStore) ListSchemasByTask(ctx context.Context, taskID string) ([]port.SchemaMetaRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,schema_name,is_system,table_count FROM schema_meta WHERE task_id=? ORDER BY schema_name`, taskID)

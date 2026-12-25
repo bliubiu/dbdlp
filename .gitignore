@@ -4,6 +4,7 @@ dbdlp.exe~
 /dbdlp
 *.test
 *.out
+*.exe*
 
 # Go 依赖快照（本地离线构建用，构建走模块缓存，不入库）
 vendor/

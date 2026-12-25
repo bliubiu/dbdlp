@@ -43,8 +43,10 @@ func (s *SQLiteStore) GetDataSource(ctx context.Context, id string) (port.DataSo
 	return scanDataSource(row)
 }
 
+// ListDataSourceNames 返回数据源 ID 到实例名的映射（优先实例名称，为空回退实例标识）。
+// 含已软删除数据源：历史任务与字段台账仍需显示可读实例名，避免回落为数据源 ID。
 func (s *SQLiteStore) ListDataSourceNames(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(NULLIF(display_name,''),name) FROM data_source WHERE deleted_at IS NULL`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,COALESCE(NULLIF(display_name,''),name) FROM data_source`)
 	if err != nil {
 		return nil, err
 	}

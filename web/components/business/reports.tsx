@@ -23,6 +23,7 @@ import {
   LoaderCircle,
   Lock,
   Plus,
+  Trash,
   TriangleExclamationPoint,
 } from 'lucide-react';
 import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from '@/components/ui/primitives';
@@ -90,12 +91,14 @@ export function ReportTable({
   downloadingId,
   onDownload,
   onPreview,
+  onDelete,
 }: {
   items: ReportArtifact[];
   loading?: boolean;
   downloadingId: string | null;
   onDownload: (item: ReportArtifact) => void;
   onPreview: (item: ReportArtifact) => void;
+  onDelete: (item: ReportArtifact) => void;
 }) {
   if (loading) {
     return (
@@ -120,7 +123,7 @@ export function ReportTable({
               <TableHead>状态</TableHead>
               <TableHead className="w-[110px]">大小</TableHead>
               <TableHead className="w-[150px]">生成时间</TableHead>
-              <TableHead className="w-[180px] text-right">操作</TableHead>
+              <TableHead className="w-[240px] text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -162,6 +165,16 @@ export function ReportTable({
                         <Download size={16} aria-hidden="true" />
                         下载
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(item)}
+                        aria-label={`删除报告 ${item.id}`}
+                        className="text-[var(--danger)]"
+                      >
+                        <Trash size={16} aria-hidden="true" />
+                        删除
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -171,6 +184,52 @@ export function ReportTable({
         </Table>
       </CardContent>
     </Card>
+  );
+}
+
+/* ------------------------------------------------------- *ReportDeleteDialog */
+
+/** 删除报告二次确认对话框（危险操作） */
+export function ReportDeleteDialog({
+  open,
+  onOpenChange,
+  target,
+  onConfirm,
+  pending,
+  error,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  target: ReportArtifact | null;
+  onConfirm: () => void;
+  pending: boolean;
+  error: string | null;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>确认删除报告</DialogTitle>
+          <DialogDescription>
+            将删除报告「{target?.id ?? ''}」的产物记录并清理磁盘文件，该操作不可恢复；删除报告不影响所属扫描任务与字段台账。
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <p role="alert" className="mb-[var(--space-3)] text-[length:var(--text-sm)] text-[var(--danger)]">
+            {error}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={pending}>
+            取消
+          </Button>
+          <Button variant="destructive" onClick={onConfirm} loading={pending}>
+            <Trash size={16} aria-hidden="true" />
+            确认删除
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

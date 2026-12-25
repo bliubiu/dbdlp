@@ -189,6 +189,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/v1/tasks/{id}/pause", s.authed(s.handlePauseTask))
 	mux.HandleFunc("POST /api/v1/tasks/{id}/resume", s.authed(s.handleResumeTask))
 	mux.HandleFunc("POST /api/v1/tasks/{id}/retry", s.authed(s.handleRetryTask))
+	mux.HandleFunc("DELETE /api/v1/tasks/{id}", s.authed(s.handleDeleteTask))
 
 	// 结果台账与复核
 	mux.HandleFunc("GET /api/v1/findings", s.authed(s.handleListFindings))
@@ -220,6 +221,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/reports", s.authed(s.handleListReports))
 	mux.HandleFunc("GET /api/v1/reports/compare", s.authed(s.handleCompareReports))
 	mux.HandleFunc("GET /api/v1/reports/{id}/download", s.authed(s.handleDownloadReport))
+	mux.HandleFunc("GET /api/v1/reports/{id}/preview", s.authed(s.handlePreviewReport))
+	mux.HandleFunc("DELETE /api/v1/reports/{id}", s.authed(s.handleDeleteReport))
 
 	// 仪表盘／审计／配置
 	mux.HandleFunc("GET /api/v1/dashboard/summary", s.authed(s.handleDashboardSummary))

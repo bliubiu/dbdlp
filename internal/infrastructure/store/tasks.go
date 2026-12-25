@@ -87,3 +87,56 @@ func (s *SQLiteStore) queryCheckpoints(ctx context.Context, query, taskID string
 	}
 	return out, rows.Err()
 }
+
+// DeleteTask 物理删除任务及其产出（元数据、字段台账、命中、复核、断点、报告记录），
+// 返回关联报告文件路径供调用方清理磁盘文件；整个删除在同一事务内完成。
+func (s *SQLiteStore) DeleteTask(ctx context.Context, taskID string) ([]string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `SELECT file_path FROM report_artifact WHERE task_id=?`, taskID)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for rows.Next() {
+		var path string
+		if serr := rows.Scan(&path); serr != nil {
+			_ = rows.Close()
+			return nil, serr
+		}
+		if path != "" {
+			files = append(files, path)
+		}
+	}
+	if rerr := rows.Err(); rerr != nil {
+		_ = rows.Close()
+		return nil, rerr
+	}
+	_ = rows.Close()
+
+	// 先删复核记录（依赖字段台账 ID），再删其余任务产出。
+	stmts := []string{
+		`DELETE FROM review_record WHERE finding_id IN (SELECT id FROM finding_column WHERE task_id=?)`,
+		`DELETE FROM finding_hit WHERE task_id=?`,
+		`DELETE FROM finding_column WHERE task_id=?`,
+		`DELETE FROM scan_checkpoint WHERE task_id=?`,
+		`DELETE FROM column_meta WHERE task_id=?`,
+		`DELETE FROM table_meta WHERE task_id=?`,
+		`DELETE FROM schema_meta WHERE task_id=?`,
+		`DELETE FROM report_artifact WHERE task_id=?`,
+		`DELETE FROM scan_task WHERE id=?`,
+	}
+	for _, stmt := range stmts {
+		if _, eerr := tx.ExecContext(ctx, stmt, taskID); eerr != nil {
+			return nil, eerr
+		}
+	}
+	if cerr := tx.Commit(); cerr != nil {
+		return nil, cerr
+	}
+	return files, nil
+}

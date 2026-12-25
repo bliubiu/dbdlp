@@ -9,9 +9,10 @@
  */
 
 import { create } from 'zustand';
-import { listFindings, type FindingQuery } from '@/services/findings';
+import { listFindings, submitReview, type FindingQuery } from '@/services/findings';
 import { ApiError } from '@/services/http';
-import type { ColumnFinding } from '@/types/api';
+import { REVIEW_CONCLUSION_LABEL } from '@/lib/format';
+import type { ColumnFinding, ReviewConclusion } from '@/types/api';
 
 /** 排序方向 */
 export type SortOrder = 'asc' | 'desc';
@@ -119,6 +120,8 @@ interface FindingState {
   toggleSelected: (id: string) => void;
   setSelected: (ids: string[]) => void;
   clearSelected: () => void;
+  /** 行内快捷复核：提交结论并更新当前行复核状态 */
+  reviewOne: (id: string, conclusion: ReviewConclusion) => Promise<string | null>;
 }
 
 const initialView = readView();
@@ -228,6 +231,24 @@ export const useFindingStore = create<FindingState>((set, get) => ({
 
   setSelected: (ids) => set({ selected: ids }),
   clearSelected: () => set({ selected: [] }),
+
+  reviewOne: async (id, conclusion) => {
+    try {
+      await submitReview({
+        findingId: id,
+        conclusion,
+        comment: `结果台账快捷复核：${REVIEW_CONCLUSION_LABEL[conclusion] ?? conclusion}`,
+      });
+      set({
+        items: get().items.map((item) =>
+          item.id === id ? { ...item, reviewStatus: conclusion } : item,
+        ),
+      });
+      return null;
+    } catch (error) {
+      return error instanceof ApiError ? error.message : '复核提交失败，请稍后重试';
+    }
+  },
 }));
 
 /** 持久化台账视图配置（会话存储；不含任何明文数据） */

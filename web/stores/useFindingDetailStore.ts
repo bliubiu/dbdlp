@@ -93,10 +93,15 @@ export const useFindingDetailStore = create<FindingDetailState>((set, get) => ({
         conclusion: draft.conclusion,
         comment: draft.comment.trim(),
       });
-      const reviews = await listReviews(id, { page: 1, limit: 50 });
+      // 复核提交后同步刷新复核记录与字段台账（复核状态、更新时间），避免详情页仍显示旧状态。
+      const [reviews, finding] = await Promise.all([
+        listReviews(id, { page: 1, limit: 50 }),
+        getFinding(id),
+      ]);
       set({
         submitting: false,
         reviews: reviews.items ?? [],
+        finding,
         notice: '复核结论已提交，原识别结论保持不变',
         noticeTone: 'success',
         draft: { conclusion: 'pending', comment: '' },

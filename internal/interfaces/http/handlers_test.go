@@ -300,7 +300,7 @@ func TestViewInstanceName(t *testing.T) {
 	if found.InstanceID != "ORA-PROD" || found.DataSourceName != "ORA-PROD" || found.DataSourceID != "ds-1" {
 		t.Fatalf("台账实例名映射错误：%+v", found)
 	}
-	// 数据源已删除或映射缺失时回退到数据源 ID
+	// 映射缺失时回退到数据源 ID（历史孤儿数据兜底）
 	fallback := newFindingView(port.ColumnFinding{ID: "f-2", DataSourceID: "ds-deleted"}, names)
 	if fallback.InstanceID != "ds-deleted" {
 		t.Fatalf("缺失映射应回退数据源 ID，实际 %s", fallback.InstanceID)
@@ -350,6 +350,26 @@ func TestInstanceNameEndpoints(t *testing.T) {
 		item := items[0].(map[string]any)
 		if item["instanceId"] != "ORA-PROD" || item["dataSourceName"] != "ORA-PROD" || item["dataSourceId"] != "ds-1" {
 			t.Fatalf("%s 实例名映射错误：%v", path, item)
+		}
+	}
+
+	// 数据源软删除后，历史任务与台账仍应展示实例名称，不得回落为数据源 ID
+	if _, derr := env.store.DB().Exec(`UPDATE data_source SET deleted_at=? WHERE id='ds-1'`, now); derr != nil {
+		t.Fatalf("软删除测试数据源失败：%v", derr)
+	}
+	for _, path := range []string{"/api/v1/findings", "/api/v1/tasks"} {
+		res, respBody := doRequest(t, env.handler, http.MethodGet, path, token, nil)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("%s 期望 HTTP 200，实际 %d（%s）", path, res.StatusCode, string(respBody))
+		}
+		data, _ := decodeResp(t, respBody).Data.(map[string]any)
+		items, _ := data["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s 期望 1 条记录，实际 %d", path, len(items))
+		}
+		item := items[0].(map[string]any)
+		if item["instanceId"] != "ORA-PROD" || item["dataSourceName"] != "ORA-PROD" {
+			t.Fatalf("%s 数据源软删除后实例名映射错误（不得回落为编号）：%v", path, item)
 		}
 	}
 }
